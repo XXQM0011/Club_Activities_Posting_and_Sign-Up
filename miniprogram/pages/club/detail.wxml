@@ -1,0 +1,82 @@
+<view class="page" wx:if="{{club}}">
+  <!-- 头部 -->
+  <view class="header">
+    <image wx:if="{{club.logo}}" class="logo" src="{{club.logo}}" mode="aspectFill" bindtap="previewLogo" />
+    <view wx:else class="logo logo-ph">{{club.name[0]}}</view>
+    <view class="header-info">
+      <text class="club-name">{{club.name}}</text>
+      <text class="club-cat" wx:if="{{club.categoryName}}">{{club.categoryName}}</text>
+      <view class="header-meta">
+        <text>负责人 {{club.presidentName || '-'}}</text>
+        <text>·</text>
+        <text>{{memberCount}} 成员</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 简介 -->
+  <view class="card">
+    <view class="section-title">社团简介</view>
+    <view class="intro">{{club.intro || '暂无简介'}}</view>
+    <view class="join-actions">
+      <view
+        class="btn {{isMember ? 'btn-outline' : 'btn-primary'}}"
+        bindtap="handleJoin"
+      >{{isMember ? '退出社团' : '加入社团'}}</view>
+    </view>
+  </view>
+
+  <!-- 社团活动 -->
+  <view class="card">
+    <view class="section-head">
+      <view class="section-title">社团活动</view>
+      <text class="muted">共 {{club.activityCount || 0}} 个</text>
+    </view>
+    <view wx:if="{{activities.length > 0}}">
+      <view
+        wx:for="{{activities}}"
+        wx:key="id"
+        class="act-item"
+        data-id="{{item.id}}"
+        bindtap="goActivity"
+      >
+        <image wx:if="{{item.cover}}" class="act-cover" src="{{item.cover}}" mode="aspectFill" />
+        <view wx:else class="act-cover cover-ph">{{item.title[0]}}</view>
+        <view class="act-body">
+          <view class="act-title ellipsis-2">{{item.title}}</view>
+          <view class="act-meta">🕐 {{item.startText}}</view>
+          <view class="act-meta">📍 {{item.location || '待定'}}</view>
+          <view class="act-foot">
+            <text class="tag-status" style="background: {{item.statusColor}}20; color: {{item.statusColor}}">{{item.statusText}}</text>
+            <text class="act-num">{{item.enrolledCount}}/{{item.capacity}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+    <view wx:else class="empty">
+      <text class="empty-icon">🎯</text>
+      <text>暂无活动</text>
+    </view>
+  </view>
+
+  <!-- 成员 -->
+  <view class="card" wx:if="{{members.length > 0}}">
+    <view class="section-head">
+      <view class="section-title">社团成员</view>
+      <text class="muted">{{members.length}} 人</text>
+    </view>
+    <view class="member-grid">
+      <view wx:for="{{members}}" wx:key="id" class="member-item">
+        <image wx:if="{{item.avatar}}" class="member-avatar" src="{{item.avatar}}" mode="aspectFill" />
+        <view wx:else class="member-avatar avatar-ph">{{item.realName[0]}}</view>
+        <text class="member-name ellipsis">{{item.realName}}</text>
+        <text wx:if="{{item.role === 2}}" class="member-role">负责人</text>
+      </view>
+    </view>
+  </view>
+</view>
+
+<view wx:else class="empty">
+  <text class="empty-icon">⏳</text>
+  <text>加载中…</text>
+</view>

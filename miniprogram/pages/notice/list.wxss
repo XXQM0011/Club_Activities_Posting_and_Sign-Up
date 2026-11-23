@@ -1,0 +1,103 @@
+.page {
+  min-height: 100vh;
+  background: #f5f7fa;
+}
+
+.filter-row {
+  display: flex;
+  gap: 16rpx;
+  padding: 20rpx 24rpx;
+  background: #fff;
+}
+
+.chip {
+  padding: 10rpx 28rpx;
+  background: #f5f7fa;
+  color: #606266;
+  font-size: 25rpx;
+  border-radius: 30rpx;
+}
+
+.chip-active {
+  background: #409eff;
+  color: #fff;
+}
+
+.list {
+  padding: 20rpx 24rpx;
+}
+
+.notice-card {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 26rpx 24rpx;
+  margin-bottom: 20rpx;
+}
+
+.notice-head {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-bottom: 12rpx;
+}
+
+.top-tag {
+  font-size: 20rpx;
+  color: #fff;
+  background: #f56c6c;
+  padding: 3rpx 10rpx;
+  border-radius: 4rpx;
+  flex-shrink: 0;
+}
+
+.type-tag {
+  font-size: 20rpx;
+  padding: 3rpx 12rpx;
+  border-radius: 4rpx;
+  flex-shrink: 0;
+}
+
+.type-tag.sys {
+  color: #409eff;
+  background: #ecf5ff;
+}
+
+.type-tag.club {
+  color: #67c23a;
+  background: #f0f9eb;
+}
+
+.notice-title {
+  font-size: 29rpx;
+  font-weight: 600;
+  color: #1f2d3d;
+  flex: 1;
+  min-width: 0;
+}
+
+.notice-summary {
+  font-size: 25rpx;
+  color: #909399;
+  line-height: 1.6;
+  margin-bottom: 14rpx;
+}
+
+.notice-foot {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  font-size: 21rpx;
+  color: #c0c4cc;
+}
+
+.club-name {
+  color: #67c23a;
+}
+
+.time {
+  margin-left: auto;
+}
+
+.views {
+  color: #c0c4cc;
+}

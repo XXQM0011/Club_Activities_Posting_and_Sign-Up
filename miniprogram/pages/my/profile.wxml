@@ -1,0 +1,86 @@
+<view class="page">
+  <view class="avatar-card">
+    <view class="avatar-wrap" bindtap="chooseAvatar">
+      <image wx:if="{{form.avatar}}" class="avatar" src="{{form.avatar}}" mode="aspectFill" />
+      <view wx:else class="avatar avatar-ph">{{form.realName[0] || '?'}}</view>
+      <view class="avatar-cam">📷</view>
+    </view>
+    <text class="tip">点击更换头像</text>
+  </view>
+
+  <view class="form-card">
+    <view class="form-item readonly">
+      <text class="label">账号</text>
+      <text class="readonly-value">{{username}}</text>
+    </view>
+    <view class="form-item readonly">
+      <text class="label">学号</text>
+      <text class="readonly-value">{{studentNo || '未填写'}}</text>
+    </view>
+    <view class="form-item">
+      <text class="label">姓名</text>
+      <input class="input" value="{{form.realName}}" data-field="realName" bindinput="onInput" placeholder="请输入姓名" />
+    </view>
+    <view class="form-item">
+      <text class="label">性别</text>
+      <radio-group class="radio-group" bindchange="onGenderChange">
+        <label class="radio-label">
+          <radio value="1" color="#409EFF" checked="{{form.gender === 1}}" />
+          <text>男</text>
+        </label>
+        <label class="radio-label">
+          <radio value="0" color="#409EFF" checked="{{form.gender === 0}}" />
+          <text>女</text>
+        </label>
+      </radio-group>
+    </view>
+    <view class="form-item">
+      <text class="label">手机号</text>
+      <input class="input" type="number" maxlength="11" value="{{form.phone}}" data-field="phone" bindinput="onInput" placeholder="请输入手机号" />
+    </view>
+    <view class="form-item">
+      <text class="label">邮箱</text>
+      <input class="input" value="{{form.email}}" data-field="email" bindinput="onInput" placeholder="请输入邮箱" />
+    </view>
+    <view class="form-item">
+      <text class="label">学院</text>
+      <input class="input" value="{{form.college}}" data-field="college" bindinput="onInput" placeholder="如：信息工程学院" />
+    </view>
+    <view class="form-item">
+      <text class="label">专业</text>
+      <input class="input" value="{{form.major}}" data-field="major" bindinput="onInput" placeholder="如：计算机科学与技术" />
+    </view>
+    <view class="form-item">
+      <text class="label">班级</text>
+      <input class="input" value="{{form.className}}" data-field="className" bindinput="onInput" placeholder="如：计科2021-1" />
+    </view>
+  </view>
+
+  <view class="actions">
+    <view class="btn btn-primary" bindtap="handleSave">{{saving ? '保存中…' : '保存资料'}}</view>
+    <view class="btn btn-outline pwd-btn" bindtap="openPwdModal">修改密码</view>
+  </view>
+
+  <!-- 修改密码弹窗 -->
+  <view wx:if="{{showPwdModal}}" class="modal-mask" bindtap="closePwdModal">
+    <view class="modal" catchtap="noop">
+      <view class="modal-title">修改密码</view>
+      <view class="pwd-item">
+        <text class="pwd-label">原密码</text>
+        <input class="pwd-input" password value="{{pwdForm.oldPassword}}" data-field="oldPassword" bindinput="onPwdInput" placeholder="请输入原密码" />
+      </view>
+      <view class="pwd-item">
+        <text class="pwd-label">新密码</text>
+        <input class="pwd-input" password value="{{pwdForm.newPassword}}" data-field="newPassword" bindinput="onPwdInput" placeholder="至少 6 位" />
+      </view>
+      <view class="pwd-item">
+        <text class="pwd-label">确认密码</text>
+        <input class="pwd-input" password value="{{pwdForm.confirmPassword}}" data-field="confirmPassword" bindinput="onPwdInput" placeholder="再次输入新密码" />
+      </view>
+      <view class="modal-actions">
+        <view class="btn btn-outline modal-btn" bindtap="closePwdModal">取消</view>
+        <view class="btn btn-primary modal-btn" bindtap="submitPassword">确认修改</view>
+      </view>
+    </view>
+  </view>
+</view>

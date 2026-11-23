@@ -1,0 +1,19 @@
+<view class="page" wx:if="{{notice}}">
+  <view class="card">
+    <view class="title">{{notice.title}}</view>
+    <view class="meta">
+      <text class="type-tag {{notice.type === 1 ? 'sys' : 'club'}}">{{notice.typeText}}</text>
+      <text wx:if="{{notice.clubName}}" class="club-name">{{notice.clubName}}</text>
+      <text class="time">{{notice.timeText}}</text>
+    </view>
+    <view class="view-count">发布人：{{notice.publisherName || '管理员'}} · {{notice.viewCount || 0}} 次浏览</view>
+    <view class="divider"></view>
+    <rich-text class="content" nodes="{{notice.content}}"></rich-text>
+    <view wx:if="{{!notice.content}}" class="muted">暂无正文</view>
+  </view>
+</view>
+
+<view wx:else class="empty">
+  <text class="empty-icon">⏳</text>
+  <text>加载中…</text>
+</view>

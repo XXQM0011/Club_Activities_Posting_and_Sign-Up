@@ -1,0 +1,61 @@
+# ================= 敏感 / 本地产物（不入库） =================
+
+# ---------- 界面截图（画面含演示账号姓名 / 学号 / 学院 / 班级 / 邮箱） ----------
+# 只排除界面截图与验证截图；fig-03-01/02/03、fig-04-01 等手绘示意图不含个人信息，
+# 且被 docs/系统设计与实现.md 正常引用，仍纳入版本库。
+docs/images/fig-05-*.png
+docs/images/v_*.png
+
+# ---------- Java / Maven ----------
+target/
+*.jar
+*.war
+*.class
+hs_err_pid*.log
+replay_pid*.log
+
+# ---------- Node / 前端 ----------
+node_modules/
+dist/
+dist-ssr/
+.vite/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ---------- 微信开发者工具 ----------
+miniprogram/miniprogram_npm/
+project.private.config.json
+
+# ---------- 本地配置（含本机路径 / 连接串 / 密钥，勿入库） ----------
+scripts/local.env.ps1
+backend/config/
+backend/src/main/resources/application-local.yml
+backend/src/main/resources/application-dev.yml
+*.m2settings.xml
+settings.xml
+.m2repo/
+
+# ---------- 运行时产物 ----------
+uploads/
+logs/
+*.log
+
+# ---------- IDE ----------
+.idea/
+*.iml
+.vscode/
+*.swp
+*.swo
+
+# ---------- 操作系统 ----------
+Thumbs.db
+Desktop.ini
+.DS_Store
+
+# ---------- 临时 / 备份文件 ----------
+*.tmp
+*.bak
+~$*
+*.orig

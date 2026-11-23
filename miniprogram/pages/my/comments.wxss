@@ -1,0 +1,119 @@
+.page {
+  min-height: 100vh;
+  background: #f5f7fa;
+}
+
+.list {
+  padding: 20rpx 24rpx;
+}
+
+.comment-card {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 24rpx;
+  margin-bottom: 20rpx;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding-bottom: 16rpx;
+  border-bottom: 1rpx solid #f5f7fa;
+}
+
+.act-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1f2d3d;
+}
+
+.arrow {
+  font-size: 34rpx;
+  color: #dcdfe6;
+}
+
+.score-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 16rpx 0 10rpx;
+}
+
+.stars {
+  display: flex;
+}
+
+.star {
+  font-size: 24rpx;
+  color: #dcdfe6;
+}
+
+.star.on {
+  color: #ff9900;
+}
+
+.score-text {
+  font-size: 23rpx;
+  color: #ff9900;
+  font-weight: 600;
+}
+
+.anon-tag {
+  font-size: 19rpx;
+  color: #909399;
+  background: #f4f4f5;
+  padding: 2rpx 10rpx;
+  border-radius: 4rpx;
+}
+
+.time {
+  margin-left: auto;
+  font-size: 21rpx;
+  color: #c0c4cc;
+}
+
+.content {
+  font-size: 26rpx;
+  color: #4a4a4a;
+  line-height: 1.7;
+}
+
+.reply-box {
+  margin-top: 14rpx;
+  padding: 14rpx 18rpx;
+  background: #f5f9ff;
+  border-left: 4rpx solid #409eff;
+  border-radius: 6rpx;
+  font-size: 24rpx;
+  color: #606266;
+  line-height: 1.6;
+}
+
+.reply-label {
+  color: #409eff;
+  font-weight: 500;
+}
+
+.reply-time {
+  display: block;
+  font-size: 20rpx;
+  color: #c0c4cc;
+  margin-top: 6rpx;
+}
+
+.card-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 16rpx;
+}
+
+.delete-btn {
+  font-size: 23rpx;
+  color: #f56c6c;
+  padding: 8rpx 24rpx;
+  border: 1rpx solid #fbc4c4;
+  border-radius: 26rpx;
+}

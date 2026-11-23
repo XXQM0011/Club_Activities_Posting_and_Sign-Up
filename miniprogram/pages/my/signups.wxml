@@ -1,0 +1,44 @@
+<view class="page">
+  <view class="tab-row">
+    <view
+      wx:for="{{tabs}}"
+      wx:key="label"
+      class="tab {{status === item.key ? 'tab-active' : ''}}"
+      data-status="{{item.key}}"
+      bindtap="onTabTap"
+    >{{item.label}}</view>
+  </view>
+
+  <view class="list">
+    <view wx:for="{{list}}" wx:key="id" class="signup-card">
+      <view class="card-head" data-id="{{item.activityId}}" bindtap="goActivity">
+        <image wx:if="{{item.activityCover}}" class="cover" src="{{item.activityCover}}" mode="aspectFill" />
+        <view wx:else class="cover cover-ph">{{item.activityTitle[0]}}</view>
+        <view class="head-body">
+          <view class="act-title ellipsis-2">{{item.activityTitle}}</view>
+          <view class="act-meta">🕐 {{item.startText}}</view>
+          <view class="act-meta">📍 {{item.activityLocation || '待定'}}</view>
+        </view>
+      </view>
+
+      <view class="card-foot">
+        <view class="foot-left">
+          <text class="tag" style="background: {{item.statusColor}}20; color: {{item.statusColor}}">{{item.statusText}}</text>
+          <text wx:if="{{item.waitlistNo > 0}}" class="waitlist">候补第 {{item.waitlistNo}} 位</text>
+          <text wx:if="{{item.checkinStatus >= 1}}" class="checked">已签到</text>
+        </view>
+        <view class="foot-right">
+          <text wx:if="{{item.canCheckin}}" class="mini-btn primary" data-activity="{{item.activityId}}" bindtap="goCheckinPage">{{item.checkinButtonText}}</text>
+          <text wx:if="{{item.canCancel}}" class="mini-btn" data-id="{{item.id}}" bindtap="handleCancel">取消报名</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{loading}}" class="load-more">加载中…</view>
+  <view wx:elif="{{!hasMore && list.length > 0}}" class="load-more">— 没有更多了 —</view>
+  <view wx:elif="{{list.length === 0}}" class="empty">
+    <text class="empty-icon">📋</text>
+    <text>还没有报名记录</text>
+  </view>
+</view>

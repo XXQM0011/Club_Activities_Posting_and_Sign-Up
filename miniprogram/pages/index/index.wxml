@@ -1,0 +1,114 @@
+<view class="page">
+  <!-- 搜索栏 -->
+  <view class="search-bar">
+    <view class="search-box">
+      <text class="search-icon">🔍</text>
+      <input
+        class="search-input"
+        placeholder="搜索活动名称、地点"
+        value="{{keyword}}"
+        confirm-type="search"
+        bindinput="onKeywordInput"
+        bindconfirm="onSearch"
+      />
+      <text wx:if="{{keyword}}" class="clear-icon" bindtap="onClearKeyword">✕</text>
+    </view>
+    <view class="scan-btn" bindtap="goCheckin">扫码</view>
+  </view>
+
+  <!-- 轮播 -->
+  <swiper
+    wx:if="{{banners.length > 0}}"
+    class="banner"
+    autoplay
+    circular
+    interval="4000"
+    indicator-dots
+    indicator-active-color="#fff"
+  >
+    <swiper-item wx:for="{{banners}}" wx:key="id">
+      <image class="banner-img" src="{{item.cover}}" mode="aspectFill" data-id="{{item.id}}" bindtap="goDetail" />
+      <view class="banner-mask">
+        <view class="banner-title ellipsis">{{item.title}}</view>
+        <view class="banner-sub">{{item.clubName}} · {{item.startText}}</view>
+      </view>
+    </swiper-item>
+  </swiper>
+
+  <!-- 公告条 -->
+  <view wx:if="{{latestNotices.length > 0}}" class="notice-bar" bindtap="goMoreNotices">
+    <text class="notice-tag">公告</text>
+    <swiper class="notice-swiper" vertical autoplay circular interval="3500" duration="400">
+      <swiper-item wx:for="{{latestNotices}}" wx:key="id">
+        <view class="notice-text ellipsis" data-id="{{item.id}}" catchtap="goNotice">{{item.title}}</view>
+      </swiper-item>
+    </swiper>
+    <text class="notice-arrow">›</text>
+  </view>
+
+  <!-- 分类 -->
+  <scroll-view class="category-scroll" scroll-x enable-flex show-scrollbar="{{false}}">
+    <view
+      class="cat-chip {{activeCategory === null ? 'active' : ''}}"
+      data-id="{{null}}"
+      bindtap="onCategoryTap"
+    >全部</view>
+    <view
+      wx:for="{{categories}}"
+      wx:key="id"
+      class="cat-chip {{activeCategory === item.id ? 'active' : ''}}"
+      data-id="{{item.id}}"
+      bindtap="onCategoryTap"
+    >{{item.name}}</view>
+  </scroll-view>
+
+  <!-- 排序 -->
+  <view class="sort-row">
+    <view class="sort-item {{sortBy === 'createTime' ? 'active' : ''}}" data-sort="createTime" bindtap="onSortChange">最新发布</view>
+    <view class="sort-item {{sortBy === 'startTime' ? 'active' : ''}}" data-sort="startTime" bindtap="onSortChange">即将开始</view>
+    <view class="sort-item {{sortBy === 'enrolledCount' ? 'active' : ''}}" data-sort="enrolledCount" bindtap="onSortChange">最热门</view>
+    <view class="total-text">共 {{total}} 个</view>
+  </view>
+
+  <!-- 列表 -->
+  <view class="list">
+    <view
+      wx:for="{{list}}"
+      wx:key="id"
+      class="item"
+      data-id="{{item.id}}"
+      bindtap="goDetail"
+    >
+      <view class="item-cover-wrap">
+        <image wx:if="{{item.cover}}" class="item-cover" src="{{item.cover}}" mode="aspectFill" />
+        <view wx:else class="item-cover item-cover-ph">{{item.title[0]}}</view>
+        <view class="item-status" style="background: {{item.statusColor}}">{{item.statusText}}</view>
+      </view>
+      <view class="item-body">
+        <view class="item-title ellipsis-2">{{item.title}}</view>
+        <view class="item-meta">
+          <text class="meta-icon">🕐</text>
+          <text class="ellipsis">{{item.startText}}</text>
+        </view>
+        <view class="item-meta">
+          <text class="meta-icon">📍</text>
+          <text class="ellipsis">{{item.location || '待定'}}</text>
+        </view>
+        <view class="item-foot">
+          <text class="club-name ellipsis">{{item.clubName}}</text>
+          <text class="remain {{item.remain === 0 ? 'full' : ''}}">
+            {{item.remain === 0 ? '已满' : '剩 ' + item.remain + ' 位'}}
+          </text>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{!loading && list.length === 0}}" class="empty">
+      <text class="empty-icon">📭</text>
+      <text>暂无符合条件的活动</text>
+    </view>
+
+    <view wx:if="{{loading}}" class="load-more">加载中…</view>
+    <view wx:elif="{{list.length > 0 && !hasMore}}" class="load-more">— 已经到底了 —</view>
+  </view>
+</view>

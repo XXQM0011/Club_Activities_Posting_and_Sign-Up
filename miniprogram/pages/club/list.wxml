@@ -1,0 +1,63 @@
+<view class="page">
+  <view class="search-wrap">
+    <view class="search-box">
+      <text class="search-icon">🔍</text>
+      <input
+        class="search-input"
+        placeholder="搜索社团名称"
+        value="{{keyword}}"
+        confirm-type="search"
+        bindinput="onSearchInput"
+        bindconfirm="onSearch"
+      />
+    </view>
+  </view>
+
+  <scroll-view class="cat-scroll" scroll-x enable-flex>
+    <view
+      class="chip {{!categoryId ? 'chip-active' : ''}}"
+      data-id=""
+      bindtap="onCategoryTap"
+    >全部</view>
+    <view
+      wx:for="{{categories}}"
+      wx:key="id"
+      class="chip {{categoryId === item.id ? 'chip-active' : ''}}"
+      data-id="{{item.id}}"
+      bindtap="onCategoryTap"
+    >{{item.name}}</view>
+  </scroll-view>
+
+  <view class="list">
+    <view
+      wx:for="{{list}}"
+      wx:key="id"
+      class="club-card"
+      data-id="{{item.id}}"
+      bindtap="goDetail"
+    >
+      <image wx:if="{{item.logo}}" class="club-logo" src="{{item.logo}}" mode="aspectFill" />
+      <view wx:else class="club-logo logo-ph">{{item.name[0]}}</view>
+      <view class="club-body">
+        <view class="club-head">
+          <text class="club-name">{{item.name}}</text>
+          <text class="club-cat" wx:if="{{item.categoryName}}">{{item.categoryName}}</text>
+        </view>
+        <view class="club-intro">{{item.intro || '暂无简介'}}</view>
+        <view class="club-foot">
+          <text class="club-meta">负责人 {{item.presidentName || '-'}}</text>
+          <text class="club-meta">👥 {{item.memberCount || 0}} 成员</text>
+          <text class="club-meta">🎯 {{item.activityCount || 0}} 活动</text>
+        </view>
+      </view>
+      <text class="arrow">›</text>
+    </view>
+  </view>
+
+  <view wx:if="{{loading}}" class="load-more">加载中…</view>
+  <view wx:elif="{{!hasMore && list.length > 0}}" class="load-more">— 没有更多了 —</view>
+  <view wx:elif="{{list.length === 0}}" class="empty">
+    <text class="empty-icon">🏛️</text>
+    <text>暂无社团</text>
+  </view>
+</view>

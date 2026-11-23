@@ -1,0 +1,520 @@
+.page {
+  min-height: 100vh;
+  background: #f5f7fa;
+  padding: 24rpx;
+  box-sizing: border-box;
+}
+
+/* ============ 活动抬头 ============ */
+.head-card {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 26rpx 24rpx;
+  margin-bottom: 20rpx;
+}
+
+.head-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #1f2d3d;
+  margin-bottom: 14rpx;
+}
+
+.head-meta {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-bottom: 12rpx;
+}
+
+.mode-tag {
+  padding: 4rpx 16rpx;
+  border-radius: 8rpx;
+  font-size: 22rpx;
+  background: #ecf5ff;
+  color: #409eff;
+}
+
+.mode-tag.mode-1 {
+  background: #f0f9eb;
+  color: #67c23a;
+}
+
+.mode-tag.mode-2 {
+  background: #ecf5ff;
+  color: #409eff;
+}
+
+.mode-tag.mode-3 {
+  background: #fdf6ec;
+  color: #e6a23c;
+}
+
+.window-tag {
+  padding: 4rpx 16rpx;
+  border-radius: 8rpx;
+  font-size: 22rpx;
+  background: #f4f4f5;
+  color: #909399;
+}
+
+.window-tag.on {
+  background: #f0f9eb;
+  color: #67c23a;
+}
+
+.head-window {
+  font-size: 23rpx;
+  color: #909399;
+  line-height: 1.7;
+}
+
+.head-done {
+  margin-top: 10rpx;
+  font-size: 23rpx;
+  color: #67c23a;
+}
+
+/* ============ 已签到 ============ */
+.done-card {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 48rpx 40rpx 36rpx;
+  margin-bottom: 20rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.done-icon {
+  width: 100rpx;
+  height: 100rpx;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #67c23a, #4caf50);
+  color: #fff;
+  font-size: 54rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 20rpx;
+}
+
+.done-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  color: #1f2d3d;
+  margin-bottom: 8rpx;
+}
+
+.done-time {
+  font-size: 24rpx;
+  color: #909399;
+  margin-bottom: 28rpx;
+}
+
+.done-btn {
+  width: 100%;
+}
+
+/* ============ 方式面板 ============ */
+.mode-panel {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 40rpx 32rpx 36rpx;
+  margin-bottom: 20rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.mode-btn {
+  width: 100%;
+  margin-top: 32rpx;
+}
+
+.mode-btn.disabled {
+  background: #c0c4cc;
+}
+
+/* 无条件签到 */
+.free-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20rpx 0 8rpx;
+}
+
+.free-icon {
+  width: 120rpx;
+  height: 120rpx;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #67c23a, #4caf50);
+  color: #fff;
+  font-size: 64rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 24rpx;
+}
+
+.free-title {
+  font-size: 34rpx;
+  font-weight: 600;
+  color: #1f2d3d;
+  margin-bottom: 12rpx;
+}
+
+.free-desc {
+  font-size: 24rpx;
+  color: #909399;
+  text-align: center;
+  line-height: 1.7;
+}
+
+/* 签到码签到 */
+.code-panel {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12rpx 0 8rpx;
+}
+
+.code-icon {
+  font-size: 72rpx;
+  margin-bottom: 16rpx;
+}
+
+.code-title {
+  font-size: 34rpx;
+  font-weight: 600;
+  color: #1f2d3d;
+  margin-bottom: 10rpx;
+}
+
+.code-desc {
+  font-size: 24rpx;
+  color: #909399;
+  margin-bottom: 32rpx;
+}
+
+.code-input {
+  width: 100%;
+  height: 96rpx;
+  background: #f5f7fa;
+  border-radius: 12rpx;
+  padding: 0 28rpx;
+  font-size: 32rpx;
+  letter-spacing: 2rpx;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+/* 未发起签到 */
+.empty-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24rpx 0 8rpx;
+}
+
+.empty-panel .empty-icon {
+  font-size: 80rpx;
+  margin-bottom: 20rpx;
+  opacity: 0.6;
+}
+
+.empty-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #1f2d3d;
+  margin-bottom: 10rpx;
+}
+
+.empty-desc {
+  font-size: 24rpx;
+  color: #909399;
+  text-align: center;
+  line-height: 1.7;
+}
+
+.empty-btn {
+  width: 240rpx;
+  height: 72rpx;
+  font-size: 26rpx;
+  margin-top: 28rpx;
+}
+
+/* 结果页 */
+.result-card {
+  background: #fff;
+  border-radius: 20rpx;
+  padding: 56rpx 40rpx 40rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 40rpx;
+}
+
+.success-icon {
+  width: 140rpx;
+  height: 140rpx;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #67c23a, #4caf50);
+  color: #fff;
+  font-size: 76rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 28rpx;
+}
+
+.result-title {
+  font-size: 40rpx;
+  font-weight: 700;
+  color: #1f2d3d;
+  margin-bottom: 10rpx;
+}
+
+.result-sub {
+  font-size: 26rpx;
+  color: #909399;
+  margin-bottom: 40rpx;
+  text-align: center;
+}
+
+.result-info {
+  width: 100%;
+  background: #f7fafd;
+  border-radius: 12rpx;
+  padding: 12rpx 24rpx;
+  margin-bottom: 40rpx;
+}
+
+.info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16rpx 0;
+  border-bottom: 1rpx solid #eef3f9;
+}
+
+.info-row:last-child {
+  border-bottom: none;
+}
+
+.info-label {
+  font-size: 25rpx;
+  color: #909399;
+}
+
+.info-value {
+  font-size: 26rpx;
+  color: #303133;
+  font-weight: 500;
+}
+
+.result-actions {
+  display: flex;
+  gap: 20rpx;
+  width: 100%;
+}
+
+.result-actions .btn {
+  flex: 1;
+}
+
+/* 扫码区 */
+.scan-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48rpx 0 32rpx;
+}
+
+.scan-frame {
+  position: relative;
+  width: 380rpx;
+  height: 380rpx;
+  border-radius: 24rpx;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20rpx;
+  box-shadow: 0 8rpx 32rpx rgba(64, 158, 255, 0.15);
+}
+
+.scan-frame.disabled {
+  opacity: 0.5;
+}
+
+.corner {
+  position: absolute;
+  width: 48rpx;
+  height: 48rpx;
+  border-color: #409eff;
+  border-style: solid;
+  border-width: 0;
+}
+
+.corner.tl {
+  top: 16rpx;
+  left: 16rpx;
+  border-top-width: 6rpx;
+  border-left-width: 6rpx;
+  border-top-left-radius: 12rpx;
+}
+
+.corner.tr {
+  top: 16rpx;
+  right: 16rpx;
+  border-top-width: 6rpx;
+  border-right-width: 6rpx;
+  border-top-right-radius: 12rpx;
+}
+
+.corner.bl {
+  bottom: 16rpx;
+  left: 16rpx;
+  border-bottom-width: 6rpx;
+  border-left-width: 6rpx;
+  border-bottom-left-radius: 12rpx;
+}
+
+.corner.br {
+  bottom: 16rpx;
+  right: 16rpx;
+  border-bottom-width: 6rpx;
+  border-right-width: 6rpx;
+  border-bottom-right-radius: 12rpx;
+}
+
+.scan-icon {
+  font-size: 100rpx;
+}
+
+.scan-text {
+  font-size: 26rpx;
+  color: #606266;
+}
+
+.scan-tip {
+  margin-top: 24rpx;
+  font-size: 22rpx;
+  color: #a8abb2;
+  text-align: center;
+}
+
+/* 二维码签到的「调用摄像头扫码」备用入口 */
+.scan-camera-btn {
+  width: 100%;
+  margin-top: 8rpx;
+}
+
+.scan-camera-btn.disabled {
+  opacity: 0.5;
+}
+
+.checking {
+  margin-top: 20rpx;
+  font-size: 24rpx;
+  color: #409eff;
+}
+
+/* 手动输入 */
+.manual-section {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 0 24rpx;
+  margin-bottom: 20rpx;
+}
+
+.manual-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 28rpx 0;
+  font-size: 26rpx;
+  color: #409eff;
+}
+
+.toggle-arrow {
+  font-size: 20rpx;
+}
+
+.manual-form {
+  padding-bottom: 28rpx;
+}
+
+.manual-input {
+  height: 80rpx;
+  background: #f5f7fa;
+  border-radius: 10rpx;
+  padding: 0 24rpx;
+  font-size: 27rpx;
+  margin-bottom: 20rpx;
+}
+
+.manual-btn {
+  width: 100%;
+}
+
+/* 说明 */
+.tips-card,
+.recent-card {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 26rpx 24rpx;
+  margin-bottom: 20rpx;
+}
+
+.tips-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1f2d3d;
+  margin-bottom: 16rpx;
+}
+
+.tips-item {
+  font-size: 23rpx;
+  color: #909399;
+  line-height: 1.8;
+}
+
+.section-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1f2d3d;
+  margin-bottom: 16rpx;
+  padding-left: 14rpx;
+  border-left: 6rpx solid #409eff;
+  line-height: 1.2;
+}
+
+.recent-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 18rpx 0;
+  border-bottom: 1rpx solid #f5f7fa;
+}
+
+.recent-item:last-child {
+  border-bottom: none;
+}
+
+.recent-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 25rpx;
+  color: #303133;
+}
+
+.recent-time {
+  font-size: 21rpx;
+  color: #c0c4cc;
+  flex-shrink: 0;
+}

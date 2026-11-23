@@ -1,0 +1,107 @@
+.page {
+  min-height: 100vh;
+  background: #f5f7fa;
+  padding-bottom: 40rpx;
+}
+
+.list {
+  padding: 20rpx 24rpx;
+}
+
+.checkin-card {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 24rpx;
+  margin-bottom: 20rpx;
+}
+
+.date-box {
+  width: 92rpx;
+  height: 92rpx;
+  border-radius: 12rpx;
+  background: #ecf5ff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2rpx;
+}
+
+.day {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #409eff;
+  line-height: 1;
+}
+
+.month {
+  font-size: 19rpx;
+  color: #79bbff;
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.act-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1f2d3d;
+}
+
+.time {
+  font-size: 22rpx;
+  color: #909399;
+}
+
+.remark {
+  font-size: 21rpx;
+  color: #e6a23c;
+}
+
+.tag {
+  font-size: 20rpx;
+  padding: 6rpx 14rpx;
+  border-radius: 6rpx;
+  flex-shrink: 0;
+}
+
+.tag.scan {
+  color: #67c23a;
+  background: #f0f9eb;
+}
+
+.tag.manual {
+  color: #e6a23c;
+  background: #fdf6ec;
+}
+
+.scan-btn {
+  margin-top: 32rpx;
+  width: 320rpx;
+}
+
+.float-scan {
+  position: fixed;
+  right: 40rpx;
+  bottom: 80rpx;
+  width: 100rpx;
+  height: 100rpx;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #409eff, #2a7fdd);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8rpx 24rpx rgba(64, 158, 255, 0.4);
+}
+
+.scan-icon {
+  font-size: 44rpx;
+}

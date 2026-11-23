@@ -1,0 +1,270 @@
+.page {
+  min-height: 100vh;
+  padding-bottom: 40rpx;
+}
+
+/* 搜索栏 */
+.search-bar {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 20rpx 24rpx;
+  background: #409eff;
+}
+
+.search-box {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  height: 68rpx;
+  background: rgba(255, 255, 255, 0.95);
+  border-radius: 34rpx;
+  padding: 0 24rpx;
+}
+
+.search-icon {
+  font-size: 26rpx;
+  margin-right: 12rpx;
+}
+
+.search-input {
+  flex: 1;
+  font-size: 26rpx;
+  color: #303133;
+}
+
+.clear-icon {
+  font-size: 24rpx;
+  color: #c0c4cc;
+  padding: 0 8rpx;
+}
+
+.scan-btn {
+  color: #fff;
+  font-size: 26rpx;
+  padding: 0 6rpx;
+  flex-shrink: 0;
+}
+
+/* 轮播 */
+.banner {
+  height: 320rpx;
+  margin: 20rpx 24rpx 0;
+  border-radius: 16rpx;
+  overflow: hidden;
+  position: relative;
+}
+
+.banner-img {
+  width: 100%;
+  height: 100%;
+}
+
+.banner-mask {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 40rpx 24rpx 50rpx;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.65));
+}
+
+.banner-title {
+  color: #fff;
+  font-size: 32rpx;
+  font-weight: 600;
+  margin-bottom: 6rpx;
+}
+
+.banner-sub {
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 22rpx;
+}
+
+/* 公告条 */
+.notice-bar {
+  display: flex;
+  align-items: center;
+  margin: 20rpx 24rpx 0;
+  padding: 18rpx 20rpx;
+  background: #fff;
+  border-radius: 12rpx;
+}
+
+.notice-tag {
+  flex-shrink: 0;
+  font-size: 20rpx;
+  color: #e6a23c;
+  border: 1rpx solid #f5dab1;
+  border-radius: 6rpx;
+  padding: 2rpx 10rpx;
+  margin-right: 16rpx;
+}
+
+.notice-swiper {
+  flex: 1;
+  height: 40rpx;
+}
+
+.notice-text {
+  font-size: 24rpx;
+  color: #606266;
+  line-height: 40rpx;
+}
+
+.notice-arrow {
+  color: #c0c4cc;
+  font-size: 32rpx;
+  margin-left: 10rpx;
+}
+
+/* 分类 */
+.category-scroll {
+  white-space: nowrap;
+  padding: 24rpx 24rpx 8rpx;
+  display: flex;
+}
+
+.cat-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 12rpx 28rpx;
+  margin-right: 16rpx;
+  background: #fff;
+  border-radius: 30rpx;
+  font-size: 26rpx;
+  color: #606266;
+  flex-shrink: 0;
+}
+
+.cat-chip.active {
+  background: #409eff;
+  color: #fff;
+  font-weight: 500;
+}
+
+/* 排序 */
+.sort-row {
+  display: flex;
+  align-items: center;
+  padding: 12rpx 24rpx 16rpx;
+  gap: 28rpx;
+}
+
+.sort-item {
+  font-size: 26rpx;
+  color: #909399;
+}
+
+.sort-item.active {
+  color: #409eff;
+  font-weight: 600;
+}
+
+.total-text {
+  margin-left: auto;
+  font-size: 22rpx;
+  color: #c0c4cc;
+}
+
+/* 列表 */
+.list {
+  padding: 0 24rpx;
+}
+
+.item {
+  display: flex;
+  background: #fff;
+  border-radius: 16rpx;
+  overflow: hidden;
+  margin-bottom: 20rpx;
+  box-shadow: 0 2rpx 12rpx rgba(0, 0, 0, 0.04);
+}
+
+.item-cover-wrap {
+  position: relative;
+  width: 220rpx;
+  height: 220rpx;
+  flex-shrink: 0;
+}
+
+.item-cover {
+  width: 100%;
+  height: 100%;
+}
+
+.item-cover-ph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #e0eaff, #c6e2ff);
+  color: #409eff;
+  font-size: 60rpx;
+  font-weight: 700;
+}
+
+.item-status {
+  position: absolute;
+  top: 12rpx;
+  left: 12rpx;
+  color: #fff;
+  font-size: 20rpx;
+  padding: 4rpx 12rpx;
+  border-radius: 6rpx;
+}
+
+.item-body {
+  flex: 1;
+  padding: 18rpx 20rpx;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.item-title {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #303133;
+  line-height: 1.4;
+  margin-bottom: 12rpx;
+}
+
+.item-meta {
+  display: flex;
+  align-items: center;
+  font-size: 23rpx;
+  color: #909399;
+  margin-bottom: 8rpx;
+  min-width: 0;
+}
+
+.meta-icon {
+  margin-right: 8rpx;
+  font-size: 22rpx;
+}
+
+.item-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+}
+
+.club-name {
+  font-size: 22rpx;
+  color: #409eff;
+  background: #ecf5ff;
+  padding: 4rpx 12rpx;
+  border-radius: 6rpx;
+  max-width: 60%;
+}
+
+.remain {
+  font-size: 22rpx;
+  color: #67c23a;
+  font-weight: 500;
+}
+
+.remain.full {
+  color: #f56c6c;
+}

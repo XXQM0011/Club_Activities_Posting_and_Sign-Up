@@ -1,0 +1,152 @@
+<view class="page">
+  <!-- 签到成功结果页 -->
+  <block wx:if="{{result}}">
+    <view class="result-card">
+      <view class="success-icon">✓</view>
+      <text class="result-title">签到成功</text>
+      <text class="result-sub">{{result.activityTitle}}</text>
+      <view class="result-info">
+        <view class="info-row">
+          <text class="info-label">签到人</text>
+          <text class="info-value">{{result.realName}}</text>
+        </view>
+        <view class="info-row" wx:if="{{result.studentNo}}">
+          <text class="info-label">学号</text>
+          <text class="info-value">{{result.studentNo}}</text>
+        </view>
+        <view class="info-row">
+          <text class="info-label">签到时间</text>
+          <text class="info-value">{{result.timeText}}</text>
+        </view>
+        <view class="info-row">
+          <text class="info-label">签到方式</text>
+          <text class="info-value">{{result.typeText}}</text>
+        </view>
+      </view>
+      <view class="result-actions">
+        <view class="btn btn-outline" bindtap="goActivity" data-id="{{result.activityId}}">查看活动</view>
+        <view class="btn btn-primary" bindtap="reset">完成</view>
+      </view>
+    </view>
+  </block>
+
+  <block wx:else>
+    <!-- 活动抬头：显示负责人发起的签到方式 -->
+    <view wx:if="{{title}}" class="head-card">
+      <view class="head-title ellipsis">{{title}}</view>
+      <view class="head-meta">
+        <text class="mode-tag mode-{{mode}}">{{modeText}}</text>
+        <text class="window-tag {{inWindow ? 'on' : ''}}">{{windowStatus}}</text>
+      </view>
+      <view class="head-window">{{windowText}}</view>
+      <view wx:if="{{myCheckinTime}}" class="head-done">本活动您已完成签到：{{myCheckinTime}}</view>
+    </view>
+
+    <!-- 已签到：不再重复展示签到操作 -->
+    <view wx:if="{{myCheckinTime}}" class="done-card">
+      <view class="done-icon">✓</view>
+      <text class="done-title">您已完成签到</text>
+      <text class="done-time">{{myCheckinTime}}</text>
+      <view class="btn btn-outline done-btn" bindtap="goSignups">查看我的报名</view>
+    </view>
+
+    <!-- 未签到：按签到方式分流 -->
+    <block wx:elif="{{!loadingSession}}">
+      <!-- 方式1：无条件签到 -->
+      <view wx:if="{{mode === 1}}" class="mode-panel">
+        <view class="free-panel">
+          <view class="free-icon">✓</view>
+          <text class="free-title">立即签到</text>
+          <text class="free-desc">负责人已开启无条件签到，点击下方按钮即可完成签到</text>
+        </view>
+        <view
+          class="btn btn-primary mode-btn {{!inWindow ? 'disabled' : ''}}"
+          bindtap="handleFreeCheckin"
+        >{{inWindow ? '立即签到' : '不在签到时间内'}}</view>
+        <view wx:if="{{checking}}" class="checking">签到处理中…</view>
+      </view>
+
+      <!-- 方式2：签到码签到 -->
+      <view wx:elif="{{mode === 2}}" class="mode-panel">
+        <view class="code-panel">
+          <view class="code-icon">🔢</view>
+          <text class="code-title">输入签到码</text>
+          <text class="code-desc">请向活动负责人获取签到码后输入</text>
+          <input
+            class="code-input"
+            placeholder="请输入签到码"
+            value="{{codeInput}}"
+            maxlength="64"
+            bindinput="onCodeInput"
+            confirm-type="done"
+            bindconfirm="handleCodeCheckin"
+          />
+        </view>
+        <view
+          class="btn btn-primary mode-btn {{!inWindow ? 'disabled' : ''}}"
+          bindtap="handleCodeCheckin"
+        >{{inWindow ? '确认签到' : '不在签到时间内'}}</view>
+        <view wx:if="{{checking}}" class="checking">签到处理中…</view>
+      </view>
+
+      <!-- 方式3：二维码签到（上传图片 / 摄像头扫码，由后端开关决定显示哪个） -->
+      <view wx:elif="{{mode === 3}}" class="mode-panel">
+        <view class="scan-hero">
+          <!-- 上传图片识别 -->
+          <block wx:if="{{allowImageScan}}">
+            <view class="scan-frame {{!inWindow ? 'disabled' : ''}}" bindtap="handleChooseImage">
+              <view class="corner tl"></view>
+              <view class="corner tr"></view>
+              <view class="corner bl"></view>
+              <view class="corner br"></view>
+              <view class="scan-icon">🖼️</view>
+              <text class="scan-text">选择二维码图片识别</text>
+            </view>
+            <text class="scan-tip">从相册选择负责人出示的二维码截图，识别后自动完成签到</text>
+          </block>
+
+          <!-- 摄像头扫码 -->
+          <block wx:if="{{allowCameraScan}}">
+            <view
+              class="btn btn-outline scan-camera-btn {{!inWindow ? 'disabled' : ''}}"
+              bindtap="handleScan"
+            >📷 调用摄像头扫码</view>
+            <text wx:if="{{allowImageScan}}" class="scan-tip">也可以直接调用摄像头对准二维码扫描</text>
+          </block>
+
+          <view wx:if="{{checking}}" class="checking">签到处理中…</view>
+        </view>
+      </view>
+
+      <!-- 未发起签到 -->
+      <view wx:else class="mode-panel">
+        <view class="empty-panel">
+          <view class="empty-icon">⏰</view>
+          <text class="empty-title">负责人还没有发起签到</text>
+          <text class="empty-desc">请留意负责人通知，签到开启后本页会自动刷新</text>
+          <view class="btn btn-outline empty-btn" bindtap="loadSession">刷新</view>
+        </view>
+      </view>
+    </block>
+
+    <view wx:if="{{loadingSession}}" class="load-more">加载签到信息…</view>
+
+    <!-- 签到说明 -->
+    <view class="tips-card">
+      <view class="tips-title">签到说明</view>
+      <view class="tips-item">1. 签到方式与开放时长由活动负责人设置</view>
+      <view class="tips-item">2. 需已报名且报名审核通过才能签到</view>
+      <view class="tips-item">3. 超出签到时间请联系社团负责人人工补签</view>
+      <view class="tips-item">4. 签到完成后可对活动进行评价</view>
+    </view>
+
+    <!-- 最近签到 -->
+    <view wx:if="{{recentList.length > 0}}" class="recent-card">
+      <view class="section-title">最近签到</view>
+      <view wx:for="{{recentList}}" wx:key="id" class="recent-item" data-id="{{item.activityId}}" bindtap="goActivity">
+        <text class="recent-title ellipsis">{{item.activityTitle}}</text>
+        <text class="recent-time">{{item.timeText}}</text>
+      </view>
+    </view>
+  </block>
+</view>

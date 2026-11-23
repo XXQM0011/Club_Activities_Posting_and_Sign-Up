@@ -1,0 +1,57 @@
+.page {
+  min-height: 100vh;
+  background: #f5f7fa;
+}
+
+.title {
+  font-size: 36rpx;
+  font-weight: 700;
+  color: #1f2d3d;
+  line-height: 1.5;
+  margin-bottom: 20rpx;
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  margin-bottom: 12rpx;
+}
+
+.type-tag {
+  font-size: 20rpx;
+  padding: 4rpx 14rpx;
+  border-radius: 4rpx;
+}
+
+.type-tag.sys {
+  color: #409eff;
+  background: #ecf5ff;
+}
+
+.type-tag.club {
+  color: #67c23a;
+  background: #f0f9eb;
+}
+
+.club-name {
+  font-size: 22rpx;
+  color: #67c23a;
+}
+
+.time {
+  margin-left: auto;
+  font-size: 22rpx;
+  color: #c0c4cc;
+}
+
+.view-count {
+  font-size: 22rpx;
+  color: #a8abb2;
+}
+
+.content {
+  font-size: 28rpx;
+  color: #4a4a4a;
+  line-height: 1.85;
+}

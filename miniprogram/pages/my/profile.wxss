@@ -1,0 +1,169 @@
+.page {
+  min-height: 100vh;
+  background: #f5f7fa;
+  padding-bottom: 60rpx;
+}
+
+.avatar-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48rpx 0 36rpx;
+  background: linear-gradient(135deg, #409eff, #2a7fdd);
+}
+
+.avatar-wrap {
+  position: relative;
+}
+
+.avatar {
+  width: 160rpx;
+  height: 160rpx;
+  border-radius: 50%;
+  border: 6rpx solid rgba(255, 255, 255, 0.6);
+}
+
+.avatar-ph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.9);
+  color: #409eff;
+  font-size: 60rpx;
+  font-weight: 700;
+}
+
+.avatar-cam {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 48rpx;
+  height: 48rpx;
+  border-radius: 50%;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24rpx;
+}
+
+.tip {
+  margin-top: 16rpx;
+  font-size: 22rpx;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.form-card {
+  background: #fff;
+  border-radius: 16rpx;
+  margin: 24rpx;
+  padding: 0 24rpx;
+}
+
+.form-item {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 26rpx 0;
+  border-bottom: 1rpx solid #f5f7fa;
+}
+
+.form-item:last-child {
+  border-bottom: none;
+}
+
+.label {
+  width: 130rpx;
+  font-size: 27rpx;
+  color: #606266;
+  flex-shrink: 0;
+}
+
+.input {
+  flex: 1;
+  font-size: 27rpx;
+  color: #303133;
+  text-align: right;
+}
+
+.readonly-value {
+  flex: 1;
+  font-size: 27rpx;
+  color: #a8abb2;
+  text-align: right;
+}
+
+.radio-group {
+  flex: 1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 32rpx;
+}
+
+.radio-label {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  font-size: 26rpx;
+  color: #606266;
+}
+
+.actions {
+  padding: 0 24rpx;
+}
+
+.pwd-btn {
+  margin-top: 20rpx;
+}
+
+.modal-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 100;
+  display: flex;
+  align-items: flex-end;
+}
+
+.modal {
+  width: 100%;
+  background: #fff;
+  border-radius: 24rpx 24rpx 0 0;
+  padding: 36rpx 32rpx calc(36rpx + env(safe-area-inset-bottom));
+}
+
+.modal-title {
+  font-size: 32rpx;
+  font-weight: 600;
+  text-align: center;
+  margin-bottom: 28rpx;
+}
+
+.pwd-item {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 22rpx 0;
+  border-bottom: 1rpx solid #f5f7fa;
+}
+
+.pwd-label {
+  width: 150rpx;
+  font-size: 27rpx;
+  color: #606266;
+}
+
+.pwd-input {
+  flex: 1;
+  font-size: 27rpx;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 20rpx;
+  margin-top: 32rpx;
+}
+
+.modal-btn {
+  flex: 1;
+}

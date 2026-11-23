@@ -1,0 +1,219 @@
+<view class="page" wx:if="{{activity}}">
+  <!-- 封面 -->
+  <view class="cover-wrap">
+    <image wx:if="{{activity.cover}}" class="cover" src="{{activity.cover}}" mode="aspectFill" bindtap="previewCover" />
+    <view wx:else class="cover cover-ph">{{activity.title[0]}}</view>
+    <view class="cover-status" style="background: {{statusColor}}">{{statusText}}</view>
+  </view>
+
+  <!-- 主信息 -->
+  <view class="card main-card">
+    <view class="title">{{activity.title}}</view>
+    <view class="meta-row">
+      <text class="club-tag" bindtap="goClub">{{activity.clubName}}</text>
+      <text class="cat-tag" wx:if="{{activity.categoryName}}">{{activity.categoryName}}</text>
+      <text class="view-count">{{activity.viewCount || 0}} 次浏览</text>
+    </view>
+
+    <view class="info-grid">
+      <view class="info-cell">
+        <text class="info-icon">🕐</text>
+        <view class="info-body">
+          <text class="info-label">活动开始</text>
+          <text class="info-value">{{activity.startText}}</text>
+        </view>
+      </view>
+      <view class="info-cell">
+        <text class="info-icon">🏁</text>
+        <view class="info-body">
+          <text class="info-label">活动结束</text>
+          <text class="info-value">{{activity.endText}}</text>
+        </view>
+      </view>
+      <view class="info-cell">
+        <text class="info-icon">📍</text>
+        <view class="info-body">
+          <text class="info-label">活动地点</text>
+          <text class="info-value">{{activity.location || '待定'}}</text>
+        </view>
+      </view>
+      <view class="info-cell">
+        <text class="info-icon">👤</text>
+        <view class="info-body">
+          <text class="info-label">负责人</text>
+          <text class="info-value">{{activity.leaderName || '-'}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 名额进度 -->
+    <view class="quota">
+      <view class="quota-head">
+        <text class="quota-label">报名情况</text>
+        <text class="quota-num">{{activity.enrolledCount}} / {{activity.capacity}}</text>
+      </view>
+      <view class="quota-bar">
+        <view class="quota-fill" style="width: {{activity.percent}}%"></view>
+      </view>
+      <view class="quota-foot">
+        <text class="{{activity.remainCount === 0 ? 'danger' : 'success'}}">{{remainText}}</text>
+        <text wx:if="{{activity.waitlistCount > 0}}" class="muted">候补 {{activity.waitlistCount}} 人</text>
+      </view>
+    </view>
+
+    <!-- 我的报名状态 -->
+    <view wx:if="{{mySignup}}" class="my-signup">
+      <view class="my-signup-head">
+        <text class="my-signup-title">我的报名</text>
+        <text class="tag" style="background: {{mySignup.statusColor}}20; color: {{mySignup.statusColor}}">{{mySignup.statusText}}</text>
+      </view>
+      <view class="my-signup-row">
+        <text class="muted">报名时间</text>
+        <text>{{mySignup.signupTimeText}}</text>
+      </view>
+      <view wx:if="{{mySignup.waitlistNo > 0}}" class="my-signup-row">
+        <text class="muted">候补序号</text>
+        <text class="primary">第 {{mySignup.waitlistNo}} 位</text>
+      </view>
+      <view wx:if="{{mySignup.checkinStatus >= 1}}" class="my-signup-row">
+        <text class="muted">签到状态</text>
+        <text class="success">已签到{{mySignup.checkinTimeText ? ' · ' + mySignup.checkinTimeText : ''}}</text>
+      </view>
+      <view wx:if="{{mySignup.checkinStatus !== 1 && mySignup.checkinMode}}" class="my-signup-row">
+        <text class="muted">签到方式</text>
+        <text class="primary">{{mySignup.checkinModeText}} · {{mySignup.checkinWindowStatus}}</text>
+      </view>
+    </view>
+
+    <!-- 报名时间窗 -->
+    <view class="time-window">
+      <view class="tw-row">
+        <text class="tw-label">报名开始</text>
+        <text class="tw-value">{{activity.signupStartText}}</text>
+      </view>
+      <view class="tw-row">
+        <text class="tw-label">报名截止</text>
+        <text class="tw-value">{{activity.signupEndText}}</text>
+      </view>
+      <view wx:if="{{activity.needAudit === 1}}" class="tw-tip">该活动需负责人审核后生效</view>
+    </view>
+  </view>
+
+  <!-- 活动介绍 -->
+  <view class="card">
+    <view class="section-title">活动介绍</view>
+    <view wx:if="{{activity.summaryText}}" class="summary">{{activity.summaryText}}</view>
+    <rich-text wx:if="{{activity.content}}" class="rich-content" nodes="{{activity.content}}"></rich-text>
+    <view wx:else class="muted">暂无详细介绍</view>
+  </view>
+
+  <!-- 评价区 -->
+  <view class="card">
+    <view class="section-head">
+      <view class="section-title">活动评价</view>
+      <text class="muted">{{commentTotal}} 条</text>
+    </view>
+
+    <view wx:if="{{activity.scoreAvg > 0}}" class="score-head">
+      <text class="score-num">{{activity.scoreAvg}}</text>
+      <view class="score-right">
+        <view class="stars">
+          <text wx:for="{{[1,2,3,4,5]}}" wx:key="*this" class="star {{item <= activity.scoreAvg ? 'on' : ''}}">★</text>
+        </view>
+        <text class="score-count">综合评分</text>
+      </view>
+    </view>
+
+    <view wx:if="{{canComment}}" class="write-btn" bindtap="openCommentForm">✎ 写评价</view>
+
+    <view wx:if="{{comments.length > 0}}">
+      <view wx:for="{{comments}}" wx:key="id" class="comment-item">
+        <view class="comment-head">
+          <image wx:if="{{item.avatar}}" class="avatar" src="{{item.avatar}}" mode="aspectFill" />
+          <view wx:else class="avatar avatar-ph">{{item.userName[0]}}</view>
+          <view class="comment-user">
+            <text class="comment-name">{{item.userName}}</text>
+            <text class="comment-time">{{item.timeText}}</text>
+          </view>
+          <view class="comment-stars">
+            <text wx:for="{{[1,2,3,4,5]}}" wx:key="*this" wx:for-item="s" class="star-sm {{s <= item.score ? 'on' : ''}}">★</text>
+          </view>
+        </view>
+        <view class="comment-content">{{item.content}}</view>
+        <view wx:if="{{item.replyContent}}" class="reply-box">
+          <text class="reply-label">官方回复：</text>{{item.replyContent}}
+        </view>
+      </view>
+
+      <view wx:if="{{commentLoading}}" class="load-more">加载中…</view>
+      <view wx:elif="{{!commentHasMore && comments.length > 3}}" class="load-more">— 没有更多了 —</view>
+      <view wx:else class="load-more" bindtap="loadComments">点击加载更多</view>
+    </view>
+    <view wx:else class="empty">
+      <text class="empty-icon">💬</text>
+      <text>暂无评价</text>
+    </view>
+  </view>
+
+  <!-- 底部操作栏 -->
+  <view class="bottom-bar safe-bottom">
+    <view wx:if="{{mySignup && mySignup.canCancel}}" class="btn btn-outline bar-btn" bindtap="handleCancel">取消报名</view>
+    <view
+      wx:if="{{mySignup && mySignup.canCheckin}}"
+      class="btn btn-primary bar-btn"
+      bindtap="goCheckin"
+    >{{checkinButtonText}}</view>
+    <view
+      wx:if="{{!mySignup && activity.status === 3}}"
+      class="btn btn-primary bar-btn"
+      bindtap="handleSignup"
+    >{{activity.remainCount === 0 ? '加入候补' : (activity.needAudit === 1 ? '申请报名' : '立即报名')}}</view>
+    <view wx:if="{{!mySignup && activity.status !== 3}}" class="btn bar-btn disabled">
+      {{activity.status === 1 ? '待审核，暂不可报名' : (activity.status === 4 ? '活动进行中' : '活动已结束')}}
+    </view>
+    <view wx:if="{{mySignup && !mySignup.canCancel && !mySignup.canCheckin}}" class="btn bar-btn disabled">已报名</view>
+  </view>
+  <view class="bar-placeholder"></view>
+
+  <!-- 评价弹窗 -->
+  <view wx:if="{{showCommentForm}}" class="modal-mask" bindtap="closeCommentForm">
+    <view class="modal" catchtap="noop">
+      <view class="modal-title">评价活动</view>
+      <view class="score-picker">
+        <text class="picker-label">评分</text>
+        <view class="picker-stars">
+          <text
+            wx:for="{{[1,2,3,4,5]}}"
+            wx:key="*this"
+            class="pick-star {{item <= commentForm.score ? 'on' : ''}}"
+            data-score="{{item}}"
+            bindtap="setScore"
+          >★</text>
+        </view>
+        <text class="picker-score">{{commentForm.score}} 分</text>
+      </view>
+      <textarea
+        class="comment-textarea"
+        placeholder="说说你的活动体验（至少 5 个字）"
+        maxlength="500"
+        value="{{commentForm.content}}"
+        bindinput="onCommentInput"
+      />
+      <view class="anon-row">
+        <text class="muted">匿名评价</text>
+        <switch checked="{{commentForm.anonymous}}" color="#409EFF" bindchange="onAnonymousChange" />
+      </view>
+      <view class="modal-actions">
+        <view class="btn btn-outline modal-btn" bindtap="closeCommentForm">取消</view>
+        <view class="btn btn-primary modal-btn" bindtap="submitComment">
+          {{submitting ? '提交中…' : '提交评价'}}
+        </view>
+      </view>
+    </view>
+  </view>
+</view>
+
+<view wx:else class="empty">
+  <text class="empty-icon">⏳</text>
+  <text>加载中…</text>
+</view>

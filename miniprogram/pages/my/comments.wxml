@@ -1,0 +1,33 @@
+<view class="page">
+  <view class="list">
+    <view wx:for="{{list}}" wx:key="id" class="comment-card">
+      <view class="card-head" data-id="{{item.activityId}}" bindtap="goActivity">
+        <text class="act-title ellipsis">{{item.activityTitle}}</text>
+        <text class="arrow">›</text>
+      </view>
+      <view class="score-row">
+        <view class="stars">
+          <text wx:for="{{[1,2,3,4,5]}}" wx:key="*this" wx:for-item="s" class="star {{s <= item.score ? 'on' : ''}}">★</text>
+        </view>
+        <text class="score-text">{{item.score}} 分</text>
+        <text wx:if="{{item.anonymous === 1}}" class="anon-tag">匿名</text>
+        <text class="time">{{item.timeText}}</text>
+      </view>
+      <view class="content">{{item.content}}</view>
+      <view wx:if="{{item.replyContent}}" class="reply-box">
+        <text class="reply-label">官方回复：</text>{{item.replyContent}}
+        <text wx:if="{{item.replyTimeText}}" class="reply-time">{{item.replyTimeText}}</text>
+      </view>
+      <view class="card-foot">
+        <text class="delete-btn" data-id="{{item.id}}" catchtap="handleDelete">删除</text>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{loading}}" class="load-more">加载中…</view>
+  <view wx:elif="{{!hasMore && list.length > 0}}" class="load-more">— 没有更多了 —</view>
+  <view wx:elif="{{list.length === 0}}" class="empty">
+    <text class="empty-icon">💬</text>
+    <text>还没有评价记录</text>
+  </view>
+</view>

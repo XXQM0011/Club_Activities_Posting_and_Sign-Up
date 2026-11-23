@@ -1,0 +1,136 @@
+.page {
+  min-height: 100vh;
+  background: #f5f7fa;
+}
+
+.tab-row {
+  display: flex;
+  background: #fff;
+  padding: 0 12rpx;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.tab {
+  flex: 1;
+  text-align: center;
+  padding: 26rpx 8rpx;
+  font-size: 26rpx;
+  color: #606266;
+  position: relative;
+}
+
+.tab-active {
+  color: #409eff;
+  font-weight: 600;
+}
+
+.tab-active::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 8rpx;
+  transform: translateX(-50%);
+  width: 40rpx;
+  height: 5rpx;
+  background: #409eff;
+  border-radius: 3rpx;
+}
+
+.list {
+  padding: 20rpx 24rpx;
+}
+
+.signup-card {
+  background: #fff;
+  border-radius: 16rpx;
+  padding: 24rpx;
+  margin-bottom: 20rpx;
+}
+
+.card-head {
+  display: flex;
+  gap: 20rpx;
+  padding-bottom: 20rpx;
+  border-bottom: 1rpx solid #f5f7fa;
+}
+
+.cover {
+  width: 180rpx;
+  height: 132rpx;
+  border-radius: 12rpx;
+  flex-shrink: 0;
+}
+
+.cover-ph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #e0eaff, #c6e2ff);
+  color: #409eff;
+  font-size: 44rpx;
+  font-weight: 700;
+}
+
+.head-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.act-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: #1f2d3d;
+  line-height: 1.4;
+}
+
+.act-meta {
+  font-size: 22rpx;
+  color: #909399;
+}
+
+.card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 18rpx;
+}
+
+.foot-left {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  flex-wrap: wrap;
+}
+
+.waitlist {
+  font-size: 21rpx;
+  color: #409eff;
+}
+
+.checked {
+  font-size: 21rpx;
+  color: #67c23a;
+}
+
+.foot-right {
+  display: flex;
+  gap: 12rpx;
+}
+
+.mini-btn {
+  padding: 10rpx 24rpx;
+  border: 1rpx solid #dcdfe6;
+  color: #606266;
+  font-size: 23rpx;
+  border-radius: 26rpx;
+}
+
+.mini-btn.primary {
+  border-color: #409eff;
+  color: #409eff;
+}
