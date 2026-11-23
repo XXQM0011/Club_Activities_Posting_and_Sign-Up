@@ -6,6 +6,7 @@ import com.club.platform.common.BusinessException;
 import com.club.platform.common.PageResult;
 import com.club.platform.common.ResultCode;
 import com.club.platform.constant.ActivityStatus;
+import com.club.platform.constant.CacheKeys;
 import com.club.platform.constant.CheckinMode;
 import com.club.platform.constant.RoleCode;
 import com.club.platform.constant.SignupStatus;
@@ -17,6 +18,8 @@ import com.club.platform.security.UserContext;
 import com.club.platform.vo.ActivityDetailVO;
 import com.club.platform.vo.ActivityVO;
 import com.club.platform.vo.BatchDeleteResultVO;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -44,13 +47,36 @@ public class ActivityService {
     private final ActivityCommentMapper commentMapper;
     private final CacheService cacheService;
     private final ClubService clubService;
+    /** 用于活动分类等读缓存的序列化（Spring Boot 已按 JacksonConfig 配置好） */
+    private final ObjectMapper objectMapper;
 
     // ==================== 活动分类 ====================
 
+    /**
+     * 活动分类列表
+     * <p>首页、发布页、筛选条都会调，但分类几乎不变。走 Redis 缓存（10 分钟），
+     * 新增/修改/删除分类时主动清除；Redis 不可用时自动回落数据库查询。</p>
+     */
     public List<ActivityCategory> listCategories() {
-        return categoryMapper.selectList(new LambdaQueryWrapper<ActivityCategory>()
+        String cached = cacheService.getJson(CacheKeys.ACTIVITY_CATEGORY);
+        if (cached != null) {
+            try {
+                return objectMapper.readValue(cached, new TypeReference<List<ActivityCategory>>() {
+                });
+            } catch (Exception e) {
+                log.debug("活动分类缓存反序列化失败，回落数据库：{}", e.getMessage());
+            }
+        }
+        List<ActivityCategory> list = categoryMapper.selectList(new LambdaQueryWrapper<ActivityCategory>()
                 .eq(ActivityCategory::getStatus, 1)
                 .orderByAsc(ActivityCategory::getSort));
+        try {
+            cacheService.setJson(CacheKeys.ACTIVITY_CATEGORY,
+                    objectMapper.writeValueAsString(list), CacheKeys.CATEGORY_TTL_SECONDS);
+        } catch (Exception e) {
+            log.debug("活动分类缓存写入失败：{}", e.getMessage());
+        }
+        return list;
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -72,6 +98,8 @@ public class ActivityService {
         } else {
             categoryMapper.updateById(entity);
         }
+        // 分类变了，让缓存立即失效，避免最长 10 分钟的前端显示滞后
+        cacheService.delete(CacheKeys.ACTIVITY_CATEGORY);
         return entity.getId();
     }
 
@@ -83,6 +111,7 @@ public class ActivityService {
             throw new BusinessException(ResultCode.CATEGORY_IN_USE, "该分类下还有活动，无法删除");
         }
         categoryMapper.deleteById(id);
+        cacheService.delete(CacheKeys.ACTIVITY_CATEGORY);
     }
 
     // ==================== 活动查询 ====================
@@ -197,15 +226,16 @@ public class ActivityService {
         }
 
         // 浏览量累加（Redis 优先，不可用直接落库）
+        // 增量由 toVOList 统一叠加到 VO 上，这里不再重复累加
         if (needViewCount) {
             long redisCount = cacheService.incrViewCount(id);
             if (redisCount < 0) {
                 activityMapper.incrViewCount(id);
+                activity.setViewCount((activity.getViewCount() == null ? 0 : activity.getViewCount()) + 1);
             }
         }
 
-        ActivityDetailVO vo = toDetailVO(activity);
-        return vo;
+        return toDetailVO(activity);
     }
 
     // ==================== 活动编辑 ====================
@@ -237,6 +267,7 @@ public class ActivityService {
             activity.setStatus(ActivityStatus.DRAFT);
         }
         activityMapper.insert(activity);
+        cacheService.evictStatsAfterCommit();
         return activity.getId();
     }
 
@@ -270,6 +301,7 @@ public class ActivityService {
             }
         }
         activityMapper.updateById(update);
+        cacheService.evictStatsAfterCommit();
     }
 
     /**
@@ -293,6 +325,7 @@ public class ActivityService {
         }
         update.setAuditRemark(null);
         activityMapper.updateById(update);
+        cacheService.evictStatsAfterCommit();
     }
 
     /**
@@ -321,6 +354,7 @@ public class ActivityService {
 
         log.info("活动【{}】(id={}) 审核{}，审核人={}", activity.getTitle(), id,
                 dto.getResult() == 1 ? "通过" : "驳回", UserContext.getUserId());
+        cacheService.evictStatsAfterCommit();
     }
 
     /**
@@ -346,6 +380,7 @@ public class ActivityService {
         removeActivityCascade(id);
         log.info("活动【{}】(id={}) 已被用户 {} 删除，并清理其报名/签到/评价记录",
                 activity.getTitle(), id, user.getUserId());
+        cacheService.evictStatsAfterCommit();
     }
 
     /**
@@ -385,6 +420,9 @@ public class ActivityService {
         }
         log.info("批量删除活动：请求 {} 条，删除 {} 条，跳过 {} 条，操作人={}",
                 dto.getIds().size(), result.getDeletedCount(), result.getSkipped().size(), user.getUserId());
+        if (result.getDeletedCount() > 0) {
+            cacheService.evictStatsAfterCommit();
+        }
         return result;
     }
 
@@ -418,6 +456,7 @@ public class ActivityService {
         update.setId(id);
         update.setStatus(ActivityStatus.CANCELLED);
         activityMapper.updateById(update);
+        cacheService.evictStatsAfterCommit();
     }
 
     // ==================== 内部方法 ====================
@@ -520,6 +559,10 @@ public class ActivityService {
                             (t1, t2) -> t1.isBefore(t2) ? t1 : t2));
         }
 
+        // Redis 中尚未回写数据库的浏览量增量（一次 multiGet 批量取）
+        Map<Long, Long> viewDeltas = cacheService.getViewDeltas(
+                activities.stream().map(Activity::getId).collect(Collectors.toList()));
+
         List<ActivityVO> vos = new ArrayList<>(activities.size());
         for (Activity a : activities) {
             ActivityVO vo = new ActivityVO();
@@ -545,7 +588,14 @@ public class ActivityService {
             vo.setStatusText(ActivityStatus.text(a.getStatus()));
             vo.setScoreAvg(a.getScoreAvg());
             vo.setCommentCount(a.getCommentCount());
-            vo.setViewCount(a.getViewCount());
+            // 数据库里的 view_count 只包含已回写的部分，把 Redis 里的待回写增量加上，
+            // 保证列表页与详情页看到的浏览量一致
+            int viewCount = a.getViewCount() == null ? 0 : a.getViewCount();
+            Long delta = viewDeltas.get(a.getId());
+            if (delta != null && delta > 0) {
+                viewCount = (int) Math.min(Integer.MAX_VALUE, viewCount + delta);
+            }
+            vo.setViewCount(viewCount);
             vo.setCreateTime(a.getCreateTime());
             vo.setRemainCount(Math.max(0, (a.getCapacity() == null ? 0 : a.getCapacity())
                     - (a.getEnrolledCount() == null ? 0 : a.getEnrolledCount())));

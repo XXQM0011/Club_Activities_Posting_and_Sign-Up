@@ -35,6 +35,8 @@ $MvnSettings = ''                       # 留空则用默认 $HOME\.m2\settings.
 $ApiPort     = 8088
 $WebPort     = 5273
 $DbService   = 'MySQL80'
+$RedisExe    = ''                       # redis-server.exe 路径；留空则自动探测或跳过
+$RedisPort   = 6379
 # ================================================================
 # 本机私有配置（可选，不入版本库）：在 scripts\local.env.ps1 里覆盖上面任意变量，
 # 例如 $JdkHome = 'C:\Program Files\Java\jdk-17'、$MvnExe = 'C:\Maven\bin\mvn.cmd'
@@ -127,7 +129,7 @@ if ($nodeExe) {
 }
 
 # ---------------------------------------------------------------
-Write-Step '2/6  确认 MySQL 服务已启动'
+Write-Step '2/6  确认 MySQL 与 Redis'
 # ---------------------------------------------------------------
 $svc = Get-Service -Name $DbService -ErrorAction SilentlyContinue
 if (-not $svc) {
@@ -144,6 +146,40 @@ if (-not $svc) {
         Write-Err2 "启动失败（可能需要管理员权限）。请右键以管理员身份运行：net start $DbService"
         Write-Info '数据库没起来后端一定连不上，先解决它再继续'
         Read-Host '按回车退出'; exit 1
+    }
+}
+
+# --- Redis（可选加速层，不启动也能用） ---
+if (Test-Port $RedisPort) {
+    Write-Ok "Redis 已在运行（端口 $RedisPort）—— 缓存加速已启用"
+} else {
+    $redisCandidate = $RedisExe
+    if ([string]::IsNullOrWhiteSpace($redisCandidate)) {
+        foreach ($c in @(
+            'C:\Redis\redis-server.exe',
+            'C:\Program Files\Redis\redis-server.exe',
+            (Join-Path $Root 'tools\redis\redis-server.exe')
+        )) {
+            if ($c -and (Test-Path $c)) { $redisCandidate = $c; break }
+        }
+        if ([string]::IsNullOrWhiteSpace($redisCandidate)) {
+            $cmd = Get-Command 'redis-server.exe' -ErrorAction SilentlyContinue
+            if ($cmd) { $redisCandidate = $cmd.Source }
+        }
+    }
+    if ($redisCandidate -and (Test-Path $redisCandidate)) {
+        Write-Info "Redis 未运行，尝试启动：$redisCandidate"
+        try {
+            Start-Process -FilePath $redisCandidate -WorkingDirectory (Split-Path -Parent $redisCandidate) -WindowStyle Hidden
+            Start-Sleep -Seconds 2
+            if (Test-Port $RedisPort) { Write-Ok 'Redis 已启动 —— 缓存加速已启用' }
+            else { Write-Warn2 'Redis 启动后端口仍未监听，后端将以纯数据库模式运行' }
+        } catch {
+            Write-Warn2 "启动 Redis 失败：$($_.Exception.Message)"
+        }
+    } else {
+        Write-Warn2 '未找到 redis-server.exe，跳过 Redis（系统会自动降级为纯数据库模式，功能不受影响）'
+        Write-Info '想启用缓存：装好 Redis 后在 scripts\local.env.ps1 里写  = ''C:\Redis\redis-server.exe'''
     }
 }
 

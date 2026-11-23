@@ -4,7 +4,10 @@
     匹配依据：命令行里带 club-platform.jar（后端）或本项目路径下的 vite（前端）
 #>
 [CmdletBinding()]
-param([switch]$NoPause)
+param(
+    [switch]$NoPause,
+    [switch]$IncludeRedis          # 一并停止 Redis（默认不动 Redis，可能被别的项目共用）
+)
 
 $ErrorActionPreference = 'Continue'
 try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch { }
@@ -57,6 +60,22 @@ if ($killed -eq 0) {
     Write-Host '  没有找到正在运行的服务进程（可能本来就没启动）' -ForegroundColor Yellow
 } else {
     Write-Host "  共停止 $killed 个进程" -ForegroundColor Green
+}
+
+if ($IncludeRedis) {
+    $redis = Get-Process -Name 'redis-server' -ErrorAction SilentlyContinue
+    if ($redis) {
+        foreach ($r in @($redis)) {
+            try {
+                Stop-Process -Id $r.Id -Force -ErrorAction Stop
+                Write-Host ("  [已停止] Redis  (PID {0})" -f $r.Id) -ForegroundColor Green
+            } catch {
+                Write-Host ("  [跳过]   Redis PID {0}：{1}" -f $r.Id, $_.Exception.Message) -ForegroundColor Yellow
+            }
+        }
+    } else {
+        Write-Host '  Redis 未在运行，无需停止' -ForegroundColor DarkGray
+    }
 }
 
 foreach ($port in 8088, 5273) {

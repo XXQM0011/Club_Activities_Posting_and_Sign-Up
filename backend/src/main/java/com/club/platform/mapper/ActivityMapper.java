@@ -55,10 +55,18 @@ public interface ActivityMapper extends BaseMapper<Activity> {
     int decrWaitlist(@Param("activityId") Long activityId);
 
     /**
-     * 浏览量 +1
+     * 浏览量 +1（Redis 不可用时的降级路径）
      */
     @Update("UPDATE activity SET view_count = view_count + 1 WHERE id = #{activityId} AND deleted = 0")
     int incrViewCount(@Param("activityId") Long activityId);
+
+    /**
+     * 浏览量批量增加指定数值（Redis 增量回写时使用，一次 UPDATE 加 delta）
+     *
+     * @return 影响行数，0 表示活动已不存在
+     */
+    @Update("UPDATE activity SET view_count = view_count + #{delta} WHERE id = #{activityId} AND deleted = 0")
+    int addViewCount(@Param("activityId") Long activityId, @Param("delta") long delta);
 
     /**
      * 悲观锁读取活动行，用于取消报名后的候补转正，防止并发重复转正

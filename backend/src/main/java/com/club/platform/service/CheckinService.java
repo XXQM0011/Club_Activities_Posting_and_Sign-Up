@@ -80,6 +80,7 @@ public class CheckinService {
     private final SysUserMapper userMapper;
     private final ClubService clubService;
     private final ActivityService activityService;
+    private final CacheService cacheService;
 
     @Value("${club.signup.checkin-before-minutes:60}")
     private int checkinBeforeMinutes;
@@ -238,6 +239,7 @@ public class CheckinService {
         signupMapper.markCheckedIn(signup.getId());
         log.info("签到成功 activityId={} userId={} mode={} checkinId={}",
                 activity.getId(), userId, mode, checkin.getId());
+        cacheService.evictStatsAfterCommit();
 
         return toCheckinVO(checkin, activity, userMapper.selectById(userId));
     }
@@ -326,6 +328,7 @@ public class CheckinService {
                 remark == null || remark.isBlank() ? "负责人人工补签" : remark);
         signupMapper.markCheckedIn(signupId);
         log.info("人工补签 signupId={} activityId={}", signupId, signup.getActivityId());
+        cacheService.evictStatsAfterCommit();
     }
 
     // ==================== 查询 ====================

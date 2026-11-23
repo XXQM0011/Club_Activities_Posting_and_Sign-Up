@@ -1,7 +1,5 @@
 # 基于 SpringBoot + Vue 的高校社团活动发布与报名平台
 
-> 本科毕业设计作品 · 计算机科学与技术专业
-
 面向高校社团场景的**活动全生命周期管理平台**：社团负责人创建活动 → 管理员审核把关 → 学生移动端报名 / 候补 → 现场扫码签到 → 活动结束评价反馈 → 数据统计沉淀，形成从"创建"到"复盘"的完整业务闭环。
 
 ---
@@ -10,7 +8,7 @@
 
 | 特色 | 说明 |
 | --- | --- |
-| **名额绝不超卖** | 唯一索引防重复报名 + 条件原子更新抢名额 + Redis 预扣（可降级），三层防护 |
+| **名额绝不超卖** | 唯一索引防重复报名 + 条件原子更新抢名额，两层数据库防护，不依赖缓存 |
 | **候补自动转正** | 名额满后进候补队列，有人取消时在同一事务内自动把队首转正 |
 | **签到方式自选** | 负责人发起签到时可选无条件 / 签到码 / 二维码三种方式并自定义时长，小程序按方式自动切换签到界面 |
 | **状态机驱动** | 活动 7 种状态、报名 5 种状态，流转规则集中的状态机管理，非法流转直接拦截 |
@@ -29,7 +27,7 @@
 | Spring Boot | 3.5.14 | 基础框架（Web / Validation / AOP / Data-Redis） |
 | MyBatis-Plus | 3.5.18.1 | ORM、分页插件、条件构造器、逻辑删除 |
 | MySQL | 8.0.28 | 关系型数据库，utf8mb4 |
-| Redis | 5.0.14 | 名额预扣、浏览量累计（**可降级**，未启动不影响功能） |
+| Redis | 5.0.14 | 浏览量批量累加、分类与统计聚合缓存（**可降级**，未启动不影响功能） |
 | JJWT | 0.12.7 | JWT 签发与校验（HS256） |
 | Spring Security Crypto | — | BCrypt 密码加密 |
 | ZXing | 3.5.3 | 生成签到二维码 |
@@ -139,8 +137,9 @@
 │       ├── java/com/club/platform/
 │       │   ├── ClubPlatformApplication.java
 │       │   ├── common/        统一响应、异常、分页
-│       │   ├── config/        MyBatis-Plus、WebMvc、Redis、跨域、上传
+│       │   ├── config/        MyBatis-Plus、WebMvc、Jackson 序列化
 │       │   ├── security/      JWT、认证拦截器、用户上下文、权限注解
+│       │   ├── constant/      活动/报名状态、签到方式、缓存 key
 │       │   ├── entity/        实体类
 │       │   ├── mapper/        Mapper 接口
 │       │   ├── service/       业务接口与实现
@@ -148,14 +147,14 @@
 │       │   ├── dto/           请求对象
 │       │   ├── vo/            响应对象
 │       │   ├── aspect/        操作日志切面
-│       │   └── task/          定时任务
+│       │   └── task/          定时任务（状态流转、浏览量回写）
 │       └── resources/
 │           ├── application.yml
 │           └── mapper/        复杂 SQL 的 XML
 ├── frontend/                  Vue3 Web 端
 │   ├── package.json
 │   ├── vite.config.js
-│   └── src/{api,views,router,store,components,utils,styles}
+│   └── src/{api,views,router,stores,components,utils,styles}
 ├── miniprogram/               微信小程序
 │   ├── app.js / app.json / app.wxss
 │   └── pages/...
@@ -218,7 +217,7 @@
 | JDK | 17+ | 17.0.6 (Corretto，路径 `C:\Java\jdk-17`) |
 | Maven | 3.6+ | 3.10.1 |
 | MySQL | 8.0+ | 8.0.28，端口 3306 |
-| Redis | 5.0+ | 5.0.14（**可选**，未启动自动降级） |
+| Redis | 5.0+ | 5.0.14（**可选**，一键脚本会自动尝试启动；未启动自动降级） |
 | Node.js | 18+ | 24.16.0 |
 
 ### 7.2 初始化数据库

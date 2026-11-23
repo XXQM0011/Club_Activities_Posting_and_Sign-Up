@@ -41,6 +41,7 @@ public class NoticeService {
     private final SysUserMapper userMapper;
     private final ClubMapper clubMapper;
     private final ClubService clubService;
+    private final CacheService cacheService;
 
     /**
      * 新增/编辑公告

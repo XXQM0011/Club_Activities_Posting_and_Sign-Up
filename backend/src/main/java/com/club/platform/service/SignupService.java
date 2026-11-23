@@ -48,6 +48,7 @@ public class SignupService {
     private final ActivityMapper activityMapper;
     private final ActivitySignupMapper signupMapper;
     private final ActivityCheckinMapper checkinMapper;
+    private final CacheService cacheService;
     private final ActivityCommentMapper commentMapper;
     private final SysUserMapper userMapper;
     private final ClubService clubService;
@@ -106,6 +107,7 @@ public class SignupService {
                 throw new BusinessException(ResultCode.ACTIVITY_ALREADY_SIGNUP);
             }
             log.info("报名成功 activityId={} userId={} 类型={}", activityId, userId, needAudit ? "待审核" : "直接通过");
+            cacheService.evictStatsAfterCommit();
             return needAudit ? SignupResultVO.pending() : SignupResultVO.approved();
         }
 
@@ -122,6 +124,7 @@ public class SignupService {
             throw new BusinessException(ResultCode.ACTIVITY_ALREADY_SIGNUP);
         }
         log.info("进入候补 activityId={} userId={} 序号={}", activityId, userId, waitlistNo);
+        cacheService.evictStatsAfterCommit();
         return SignupResultVO.waitlist(waitlistNo);
     }
 
@@ -173,6 +176,7 @@ public class SignupService {
         if (wasApproved == 1) {
             promoteFirstWaitlist(activityId);
         }
+        cacheService.evictStatsAfterCommit();
     }
 
     /**
@@ -287,6 +291,7 @@ public class SignupService {
             activityMapper.releaseSlot(signup.getActivityId());
             promoteFirstWaitlist(signup.getActivityId());
         }
+        cacheService.evictStatsAfterCommit();
     }
 
     /**
@@ -315,6 +320,7 @@ public class SignupService {
         } else if (wasWaitlist == 1) {
             activityMapper.decrWaitlist(signup.getActivityId());
         }
+        cacheService.evictStatsAfterCommit();
     }
 
     /**

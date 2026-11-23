@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.club.platform.common.BusinessException;
 import com.club.platform.common.PageResult;
 import com.club.platform.common.ResultCode;
+import com.club.platform.constant.CacheKeys;
 import com.club.platform.constant.RoleCode;
 import com.club.platform.dto.CategorySaveDTO;
 import com.club.platform.dto.ClubQueryDTO;
@@ -16,7 +17,10 @@ import com.club.platform.security.UserContext;
 import com.club.platform.vo.ClubMemberVO;
 import com.club.platform.vo.ClubVO;
 import com.club.platform.vo.MyClubVO;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -28,6 +32,7 @@ import java.util.stream.Collectors;
 /**
  * 社团服务
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ClubService {
@@ -39,12 +44,30 @@ public class ClubService {
     private final SysRoleMapper roleMapper;
     private final SysUserRoleMapper userRoleMapper;
     private final ActivityMapper activityMapper;
+    private final CacheService cacheService;
+    private final ObjectMapper objectMapper;
 
     // ==================== 社团分类 ====================
 
     public List<ClubCategory> listCategories() {
-        return clubCategoryMapper.selectList(new LambdaQueryWrapper<ClubCategory>()
+        String cached = cacheService.getJson(CacheKeys.CLUB_CATEGORY);
+        if (cached != null) {
+            try {
+                return objectMapper.readValue(cached, new TypeReference<List<ClubCategory>>() {
+                });
+            } catch (Exception e) {
+                log.debug("社团分类缓存反序列化失败，回落数据库：{}", e.getMessage());
+            }
+        }
+        List<ClubCategory> list = clubCategoryMapper.selectList(new LambdaQueryWrapper<ClubCategory>()
                 .orderByAsc(ClubCategory::getSort));
+        try {
+            cacheService.setJson(CacheKeys.CLUB_CATEGORY,
+                    objectMapper.writeValueAsString(list), CacheKeys.CATEGORY_TTL_SECONDS);
+        } catch (Exception e) {
+            log.debug("社团分类缓存写入失败：{}", e.getMessage());
+        }
+        return list;
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -66,6 +89,7 @@ public class ClubService {
         } else {
             clubCategoryMapper.updateById(entity);
         }
+        cacheService.delete(CacheKeys.CLUB_CATEGORY);
         return entity.getId();
     }
 
@@ -77,6 +101,7 @@ public class ClubService {
             throw new BusinessException(ResultCode.CATEGORY_IN_USE, "该分类下还有社团，无法删除");
         }
         clubCategoryMapper.deleteById(id);
+        cacheService.delete(CacheKeys.CLUB_CATEGORY);
     }
 
     // ==================== 社团 ====================
@@ -168,6 +193,7 @@ public class ClubService {
         if (isAdmin && dto.getPresidentId() != null) {
             bindPresident(entity.getId(), dto.getPresidentId());
         }
+        cacheService.evictStatsAfterCommit();
         return entity.getId();
     }
 
@@ -183,6 +209,7 @@ public class ClubService {
         }
         clubMemberMapper.delete(new LambdaQueryWrapper<ClubMember>().eq(ClubMember::getClubId, id));
         clubMapper.deleteById(id);
+        cacheService.evictStatsAfterCommit();
     }
 
     /**

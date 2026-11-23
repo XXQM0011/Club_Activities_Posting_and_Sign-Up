@@ -44,6 +44,7 @@ public class CommentService {
     private final ActivitySignupMapper signupMapper;
     private final SysUserMapper userMapper;
     private final ClubService clubService;
+    private final CacheService cacheService;
 
     // ==================== 发表评价 ====================
 
@@ -97,6 +98,7 @@ public class CommentService {
         // 重算活动评分
         commentMapper.recalcScore(activityId);
         log.info("评价发布 activityId={} userId={} score={}", activityId, userId, dto.getScore());
+        cacheService.evictStatsAfterCommit();
         return comment.getId();
     }
 
@@ -139,6 +141,7 @@ public class CommentService {
         }
         commentMapper.deleteById(commentId);
         commentMapper.recalcScore(comment.getActivityId());
+        cacheService.evictStatsAfterCommit();
     }
 
     // ==================== 查询 ====================

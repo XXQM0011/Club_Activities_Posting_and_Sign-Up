@@ -37,6 +37,7 @@ public class UserService {
     private final SysPermissionMapper permissionMapper;
     private final SysUserRoleMapper userRoleMapper;
     private final SysRolePermissionMapper rolePermissionMapper;
+    private final CacheService cacheService;
 
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
@@ -173,6 +174,7 @@ public class UserService {
         userMapper.deleteById(id);
         userRoleMapper.delete(new LambdaQueryWrapper<SysUserRole>().eq(SysUserRole::getUserId, id));
         log.info("删除用户 id={} username={}", id, user.getUsername());
+        cacheService.evictStatsAfterCommit();
     }
 
     /**
@@ -187,6 +189,7 @@ public class UserService {
         user.setId(id);
         user.setStatus(status);
         userMapper.updateById(user);
+        cacheService.evictStatsAfterCommit();
     }
 
     /**
