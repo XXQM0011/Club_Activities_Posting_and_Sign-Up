@@ -11,13 +11,12 @@ rem      <this file> camera          (camera scan)
 rem      <this file> both            (both entries)
 rem      <this file> status          (show current setting)
 rem
-rem  A mode change is followed by a backend rebuild + restart
-rem  automatically, because a config change alone has no effect
-rem  until the JVM reloads application.yml. Add -NoBuild to skip
-rem  the Maven rebuild when only the config file changed:
-rem      <this file> camera -NoBuild
+rem  The mode is written to backend\config\application.yml, which
+rem  Spring Boot loads on top of the jar-internal default. Only a
+rem  backend restart is needed, no Maven rebuild. -NoBuild is still
+rem  accepted for backward compatibility and simply ignored.
 rem ============================================================
-setlocal
+setlocal enabledelayedexpansion
 title Club Platform - QR Check-in Channel Switcher
 
 set "SCRIPT=%~dp0scripts\switch-qr-scan.ps1"
@@ -29,42 +28,64 @@ if not exist "%SCRIPT%" (
     exit /b 1
 )
 
-set "MODE=%~1"
+rem ---------------- parse arguments ----------------
+set "MODE="
+:parse
+if "%~1"=="" goto parsed
+if /i "%~1"=="-NoBuild" (
+    echo    [INFO] -NoBuild ignored: config lives outside the jar, no rebuild needed.
+    shift
+    goto parse
+)
+if defined MODE (
+    echo    [INFO] Ignoring extra argument: %~1
+) else (
+    set "MODE=%~1"
+)
+shift
+goto parse
+:parsed
 
-if "%MODE%"=="" (
-    echo.
-    echo ============================================
-    echo   QR Check-in Scanning Channel
-    echo ============================================
-    echo.
-    echo   1. image   - upload / pick a QR image,
-    echo                decoded by the backend
-    echo                ^(recommended for WeChat mini program^)
-    echo   2. camera  - call the camera to scan live
-    echo   3. both    - offer both entries
-    echo   4. status  - show current setting
-    echo   0. exit
-    echo.
-    set /p "CHOICE=Choose [1-4, 0 to exit]: "
+if defined MODE goto dispatch
 
-    if "%CHOICE%"=="1" set "MODE=image"
-    if "%CHOICE%"=="2" set "MODE=camera"
-    if "%CHOICE%"=="3" set "MODE=both"
-    if "%CHOICE%"=="4" set "MODE=status"
-    if "%CHOICE%"=="0" exit /b 0
-    if "%CHOICE%"=="" (
-        echo [ERROR] Invalid choice.
-        pause
-        exit /b 1
-    )
+rem ---------------- interactive menu ----------------
+echo.
+echo ============================================
+echo   QR Check-in Scanning Channel
+echo ============================================
+echo.
+echo   1. image   - upload / pick a QR image,
+echo                decoded by the backend
+echo                ^(recommended for WeChat mini program^)
+echo   2. camera  - call the camera to scan live
+echo   3. both    - offer both entries
+echo   4. status  - show current setting
+echo   0. exit
+echo.
+set "CHOICE="
+set /p "CHOICE=Choose [1-4, 0 to exit]: "
+
+if "!CHOICE!"=="0" exit /b 0
+if "!CHOICE!"=="1" set "MODE=image"
+if "!CHOICE!"=="2" set "MODE=camera"
+if "!CHOICE!"=="3" set "MODE=both"
+if "!CHOICE!"=="4" set "MODE=status"
+
+if not defined MODE (
+    echo.
+    echo [ERROR] Invalid choice: "!CHOICE!"
+    echo         Valid choices: 1 / 2 / 3 / 4 / 0
+    pause
+    exit /b 1
 )
 
+:dispatch
 if /i "%MODE%"=="status" (
     echo.
     echo [INFO] Running: switch-qr-scan.ps1 -Status
     echo.
     powershell -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT%" -Status
-    set "RC=%ERRORLEVEL%"
+    set "RC=!ERRORLEVEL!"
     goto done
 )
 
@@ -75,20 +96,16 @@ if /i not "%MODE%"=="image" if /i not "%MODE%"=="camera" if /i not "%MODE%"=="bo
     exit /b 1
 )
 
-rem Rebuild + restart by default; -NoBuild skips only the rebuild.
-set "EXTRA=-Restart"
-echo %* | findstr /I /C:"-NoBuild" >nul && set "EXTRA=-Restart -NoBuild"
-
 echo.
-echo [INFO] Running: switch-qr-scan.ps1 -Mode %MODE% %EXTRA%
+echo [INFO] Running: switch-qr-scan.ps1 -Mode %MODE% -Restart
 echo.
-powershell -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT%" -Mode %MODE% %EXTRA%
-set "RC=%ERRORLEVEL%"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT%" -Mode %MODE% -Restart
+set "RC=!ERRORLEVEL!"
 
 :done
 echo.
-if not "%RC%"=="0" (
-    echo [ERROR] Switcher exited with code %RC%
+if not "!RC!"=="0" (
+    echo [ERROR] Switcher exited with code !RC!
 )
 pause
 endlocal
