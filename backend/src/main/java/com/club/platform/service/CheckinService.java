@@ -34,6 +34,7 @@ import com.club.platform.security.UserContext;
 import com.club.platform.vo.CheckinCodeVO;
 import com.club.platform.vo.CheckinVO;
 import com.club.platform.vo.QrDecodeVO;
+import com.club.platform.vo.ScanModeVO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -429,6 +430,22 @@ public class CheckinService {
                 }
             }
         }
+        return vo;
+    }
+
+    /**
+     * 当前生效的二维码签到途径（与具体活动无关）
+     * <p>学生端的「扫码签到」是通用入口，进页面时还不知道会扫到哪个活动，
+     * 但界面要先按全局配置决定展示「上传图片识别」还是「调用摄像头扫码」，
+     * 所以单独提供这个不依赖 activityId 的查询。</p>
+     */
+    public ScanModeVO scanMode() {
+        String mode = QrScanMode.normalize(qrScanMode);
+        ScanModeVO vo = new ScanModeVO();
+        vo.setQrScanMode(mode);
+        vo.setQrScanModeText(QrScanMode.text(mode));
+        vo.setAllowImageScan(QrScanMode.allowImage(mode));
+        vo.setAllowCameraScan(QrScanMode.allowCamera(mode));
         return vo;
     }
 

@@ -16,6 +16,8 @@ Page({
     allowImageScan: true,
     allowCameraScan: false,
     qrScanModeText: '上传图片识别',
+    /** 是否运行在微信开发者工具（工具没有摄像头，scanCode 用选图模拟） */
+    isDevtools: false,
     inWindow: false,
     windowStatus: '',
     startText: '',
@@ -33,33 +35,44 @@ Page({
     if (!app.requireLogin()) return
     const id = options && options.id ? options.id : null
     this.setData({ activityId: id })
+    // 开发者工具没有摄像头，wx.scanCode 只能选图模拟，界面要说明清楚
+    try {
+      const sys = wx.getDeviceInfo ? wx.getDeviceInfo() : wx.getSystemInfoSync()
+      this.setData({ isDevtools: sys.platform === 'devtools' || sys.brand === 'devtools' })
+    } catch (e) {
+      // 取不到环境信息就当真机
+    }
     wx.setNavigationBarTitle({ title: id ? '活动签到' : '扫码签到' })
     if (id) {
       this.loadSession()
     } else {
-      // 通用入口（首页/我的-扫码签到）：先扫码/选图，签到方式由二维码里的活动决定
+      // 通用入口（首页/我的-扫码签到）：进来时还不知道会扫到哪个活动，
+      // 但界面必须先按后端全局配置决定展示「上传图片识别」还是「调用摄像头扫码」
       this.setData({
         loadingSession: false,
         mode: 3,
         modeText: '扫码签到',
         needScan: true,
-        allowImageScan: true,
-        allowCameraScan: true,
         inWindow: true,
         windowStatus: '进行中',
       })
+      this.loadScanMode()
     }
     this.loadRecent()
   },
 
   onShow() {
-    if (app.isLogin() && this.data.activityId) {
+    if (!app.isLogin()) return
+    if (this.data.activityId) {
       this.loadSession(true)
+    } else {
+      // 通用入口：负责人可能刚切换了扫码途径，回前台时同步一次
+      this.loadScanMode()
     }
   },
 
   onPullDownRefresh() {
-    const task = this.data.activityId ? this.loadSession(true) : Promise.resolve()
+    const task = this.data.activityId ? this.loadSession(true) : this.loadScanMode()
     task.then(() => this.loadRecent()).then(() => wx.stopPullDownRefresh())
   },
 
@@ -103,6 +116,24 @@ Page({
       // 错误提示已由 request 统一处理
     } finally {
       this.setData({ loadingSession: false })
+    }
+  },
+
+  /**
+   * 通用扫码入口：拉取全局扫码途径配置
+   * 之前这里硬编码「两种途径都显示」，导致切换成摄像头后仍然出现上传图片入口
+   */
+  async loadScanMode() {
+    try {
+      const s = await checkinApi.scanMode()
+      this.setData({
+        allowImageScan: s.allowImageScan !== false,
+        allowCameraScan: s.allowCameraScan === true,
+        qrScanModeText: s.qrScanModeText || '上传图片识别',
+      })
+    } catch (e) {
+      // 拉不到配置时退回「两种都显示」，不阻塞签到
+      this.setData({ allowImageScan: true, allowCameraScan: true })
     }
   },
 

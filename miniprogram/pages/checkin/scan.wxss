@@ -407,6 +407,13 @@
   text-align: center;
 }
 
+/* 开发者工具下的提示：工具没有摄像头，scanCode 用选图模拟 */
+.dev-tip {
+  color: #e6a23c;
+  line-height: 1.6;
+  padding: 0 8rpx;
+}
+
 /* 二维码签到的「调用摄像头扫码」备用入口 */
 .scan-camera-btn {
   width: 100%;

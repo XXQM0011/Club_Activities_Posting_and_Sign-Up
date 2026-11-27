@@ -117,6 +117,12 @@ const signupApi = {
 const checkinApi = {
   /** 查询某活动的签到会话（方式 / 时间窗 / 扫码途径 / 我是否已签到） */
   session: (activityId) => request({ url: `/checkin/session/${activityId}` }),
+  /**
+   * 查询当前生效的扫码途径（不依赖活动）
+   * 通用扫码入口还不知道会扫到哪个活动，但要先按全局配置决定展示
+   * 「上传图片识别」还是「调用摄像头扫码」
+   */
+  scanMode: () => request({ url: '/checkin/scan-mode' }),
   /** 无条件签到不传 code；签到码/二维码签到必须传 code */
   doCheckin: (activityId, code) =>
     request({

@@ -11,6 +11,7 @@ import com.club.platform.service.CheckinService;
 import com.club.platform.vo.CheckinCodeVO;
 import com.club.platform.vo.CheckinVO;
 import com.club.platform.vo.QrDecodeVO;
+import com.club.platform.vo.ScanModeVO;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -76,6 +77,16 @@ public class CheckinController {
     @OperationLog(module = "签到管理", value = "图片识别签到二维码", saveParams = false)
     public Result<QrDecodeVO> decodeQr(@RequestParam("file") MultipartFile file) {
         return Result.success(checkinService.decodeQrImage(file));
+    }
+
+    /**
+     * 当前生效的二维码签到途径（不依赖活动，供学生端通用扫码入口使用）
+     * <p>「扫码签到」在进入页面时还不知道会扫到哪个活动，但界面要先按全局配置
+     * 决定展示「上传图片识别」还是「调用摄像头扫码」，因此单列一个无参接口。</p>
+     */
+    @GetMapping("/scan-mode")
+    public Result<ScanModeVO> scanMode() {
+        return Result.success(checkinService.scanMode());
     }
 
     /**

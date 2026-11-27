@@ -111,7 +111,8 @@
               class="btn btn-outline scan-camera-btn {{!inWindow ? 'disabled' : ''}}"
               bindtap="handleScan"
             >📷 调用摄像头扫码</view>
-            <text wx:if="{{allowImageScan}}" class="scan-tip">也可以直接调用摄像头对准二维码扫描</text>
+            <text wx:if="{{isDevtools}}" class="scan-tip dev-tip">当前在微信开发者工具中，工具没有摄像头，点此会弹出选图框代替拍照取景；真机会直接调起相机</text>
+            <text wx:elif="{{allowImageScan}}" class="scan-tip">也可以直接调用摄像头对准二维码扫描</text>
           </block>
 
           <view wx:if="{{checking}}" class="checking">签到处理中…</view>
