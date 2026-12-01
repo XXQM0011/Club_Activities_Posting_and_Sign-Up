@@ -1,414 +1,466 @@
-# 基于 SpringBoot + Vue 的高校社团活动发布与报名平台
+<div align="center">
 
-面向高校社团场景的**活动全生命周期管理平台**：社团负责人创建活动 → 管理员审核把关 → 学生移动端报名 / 候补 → 现场扫码签到 → 活动结束评价反馈 → 数据统计沉淀，形成从"创建"到"复盘"的完整业务闭环。
+# 高校社团活动发布与报名平台
+
+**基于 Spring Boot 3 + Vue 3 + 微信小程序的社团活动全生命周期管理平台**
+
+创建 → 审核 → 发布 → 报名 / 候补 → 扫码签到 → 评价反馈 → 数据统计
+
+![Java](https://img.shields.io/badge/Java-17-orange?logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5.14-6DB33F?logo=springboot&logoColor=white)
+![Vue](https://img.shields.io/badge/Vue-3.5-4FC08D?logo=vuedotjs&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-8.0-4479A1?logo=mysql&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-5.0%20(optional)-DC382D?logo=redis&logoColor=white)
+![WeChat](https://img.shields.io/badge/MiniProgram-native-07C160?logo=wechat&logoColor=white)
+
+**92** 个 REST 接口 · **16** 张表 · **33** 个 Web 页面 · **13** 个小程序页面 · **306** 条自动化用例
+
+</div>
 
 ---
 
-## 一、项目特色
+## 目录
 
-| 特色 | 说明 |
+- [项目简介](#项目简介)
+- [功能概览](#功能概览)
+- [技术栈](#技术栈)
+- [系统架构](#系统架构)
+- [核心业务流程](#核心业务流程)
+- [设计要点](#设计要点)
+- [数据库设计](#数据库设计)
+- [快速开始](#快速开始)
+- [自动化测试](#自动化测试)
+- [项目结构](#项目结构)
+- [文档](#文档)
+- [已知限制](#已知限制)
+
+---
+
+## 项目简介
+
+高校社团办活动，长期存在几个具体麻烦：名额靠人工登记容易超卖、临时有人退出名额就空着、到场签到靠纸笔容易代签、活动结束后数据散落在各个群里没法复盘。
+
+本项目把这条链路做成一套系统：社团负责人线上创建活动并提交审核，管理员审核通过后活动进入报名期，学生报名（名额满则进候补队列，有人取消自动递补），到场后用签到码 / 二维码 / 一键签到完成实名签到，活动结束后评价打分，所有数据沉淀到统计看板。
+
+一套后端 API 同时服务 **Web 管理端**（管理员、负责人使用）和 **微信小程序**（学生现场使用）。
+
+---
+
+## 功能概览
+
+### 三类角色
+
+| 角色 | 职责 |
 | --- | --- |
-| **名额绝不超卖** | 唯一索引防重复报名 + 条件原子更新抢名额，两层数据库防护，不依赖缓存 |
-| **候补自动转正** | 名额满后进候补队列，有人取消时在同一事务内自动把队首转正 |
-| **签到方式自选** | 负责人发起签到时可选无条件 / 签到码 / 二维码三种方式并自定义时长，小程序按方式自动切换签到界面 |
-| **状态机驱动** | 活动 7 种状态、报名 5 种状态，流转规则集中的状态机管理，非法流转直接拦截 |
-| **三端统一** | Web 管理端与微信小程序共用同一套 RESTful 接口与 RBAC 权限体系 |
-| **移动优先** | 小程序免安装，到场即签（点一下 / 输码 / 扫码），适配校园线下活动场景 |
+| **管理员 `ADMIN`** | 用户与角色、社团档案、活动审核、分类维护、公告、全平台统计、操作日志 |
+| **社团负责人 `LEADER`** | 负责社团的活动创建与提交审核、报名名单审核与导出、发起签到、回复评价、本社团统计 |
+| **学生 `STUDENT`** | 浏览检索、报名 / 取消 / 候补、按负责人设定的方式签到、评价打分、查看个人数据 |
+
+### 功能矩阵
+
+| 模块 | 管理员 | 社团负责人 | 学生 |
+| :--- | :--- | :--- | :--- |
+| 账号 | 登录 · 改密 · 改资料 | 登录 · 改密 · 改资料 | 注册 · 登录 · 改密 · 改资料 |
+| 用户管理 | 列表 · 禁用 · 重置密码 · 分配角色 | — | — |
+| 角色权限 | 角色列表 · 权限树配置 | — | — |
+| 社团 | 增删改 · 指定负责人 · 停用 | 查看并编辑本社团 | 浏览 · 加入 / 退出 · 我的社团 |
+| 活动 | 全平台查询 · 删除 | 创建 · 编辑 · 提交审核 · 删除 | 浏览 · 检索 · 详情 |
+| 活动审核 | 通过 / 驳回（驳回须填意见） | 查看审核进度与意见 | — |
+| 报名 | — | 名单 · 审核 · 导出 Excel | 报名 · 取消 · 候补 |
+| 签到 | — | 签到管理 → 发起签到（三种方式 + 自定时长）· 中途结束 · 签到率 · 人工补签 | 一键签到 / 输入签到码 / 扫码或上传二维码图片 |
+| 评价 | 删除违规评价 | 回复评价 | 发表评价（1–5 星，匿名可选） |
+| 分类 | 活动分类 · 社团类型 | — | — |
+| 公告 | 发布系统公告 | 发布社团通知 | 浏览 |
+| 统计 | 平台总览 · 趋势 · 分类占比 · 社团排行 | 与管理员同一套看板（当前未按社团过滤） | — |
+| 日志 | 操作日志查询 | — | — |
+
+完整功能点清单（含 `U-01` / `A-07` / `S-05` 等编号与优先级）见 [项目方案.md](./项目方案.md) 第七章。
 
 ---
 
-## 二、技术栈
+## 技术栈
 
 ### 后端
 
 | 组件 | 版本 | 用途 |
-| --- | --- | --- |
-| Java | 17 (Amazon Corretto) | 开发语言 |
-| Spring Boot | 3.5.14 | 基础框架（Web / Validation / AOP / Data-Redis） |
-| MyBatis-Plus | 3.5.18.1 | ORM、分页插件、条件构造器、逻辑删除 |
-| MySQL | 8.0.28 | 关系型数据库，utf8mb4 |
-| Redis | 5.0.14 | 浏览量批量累加、分类与统计聚合缓存（**可降级**，未启动不影响功能） |
+| :--- | :--- | :--- |
+| Java | 17 (Corretto) | 开发语言 |
+| Spring Boot | 3.5.14 | Web / Validation / AOP / Data-Redis |
+| MyBatis-Plus | 3.5.18.1 | ORM、分页、条件构造器、逻辑删除 |
+| MySQL | 8.0.28 | 关系型数据库（utf8mb4） |
+| Redis | 5.0.14 | 浏览量批量累加、分类与统计缓存（**可降级**） |
 | JJWT | 0.12.7 | JWT 签发与校验（HS256） |
 | Spring Security Crypto | — | BCrypt 密码加密 |
-| ZXing | 3.5.3 | 生成签到二维码 |
+| ZXing | 3.5.3 | 生成签到二维码 + 图片解码识别 |
 | EasyExcel | 3.3.4 | 报名名单导出 xlsx |
-| Jsoup | — | 富文本 HTML 白名单过滤（防 XSS） |
 | Lombok | — | 简化样板代码 |
 | Maven | 3.10.1 | 构建工具 |
 
 ### 前端
 
 | 端 | 技术 |
-| --- | --- |
-| Web 管理端 | Vue 3 + Vite + Element Plus + Pinia + Vue Router + Axios + ECharts + wangEditor |
+| :--- | :--- |
+| Web 管理端 | Vue 3 + Vite 6 + Element Plus + Pinia + Vue Router + Axios + ECharts + wangEditor 5 |
 | 学生移动端 | 微信原生小程序（WXML / WXSS / JS） |
 
 ---
 
-## 三、功能模块
+## 系统架构
 
-### 三类角色
+![系统分层架构](<docs/images/fig-04-01-系统分层架构.png>)
 
-- **系统管理员（ADMIN）**：管人、管社团、管审核、看全局数据
-- **社团负责人（LEADER）**：管自己社团的活动、报名、签到、评价
-- **学生（STUDENT）**：浏览、报名、签到、评价
+```
+浏览器 / 微信小程序
+        │  HTTP + JSON（Authorization: Bearer <JWT>）
+        ▼
+┌─────────────────────────────────────────────────┐
+│  Controller  RESTful 控制器（92 个接口）        │
+│  ├─ @RequireRole / @RequirePermission  权限注解 │
+│  └─ @OperationLog  操作日志切面                 │
+├─────────────────────────────────────────────────┤
+│  Service  业务逻辑（事务边界在这一层）          │
+├─────────────────────────────────────────────────┤
+│  Mapper  MyBatis-Plus（复杂 SQL 用注解）        │
+└─────────────────────────────────────────────────┘
+        │                          │
+        ▼                          ▼
+     MySQL 8.0                 Redis 5.0（可选）
+   16 张表 / 事务              缓存 + 浏览量累加
+```
 
-### 功能清单
-
-| 模块 | 管理员 | 社团负责人 | 学生 |
-| --- | --- | --- | --- |
-| 账号 | 登录、改密、改资料 | 登录、改密、改资料 | 注册、登录、改密、改资料 |
-| 用户管理 | 列表、禁用、重置密码、分配角色 | — | — |
-| 角色权限 | 角色列表、权限树配置 | — | — |
-| 社团 | 增删改、指定负责人、停用 | 编辑本社团 | 浏览、申请加入 |
-| 活动 | 全平台活动查询 | 创建、编辑、提交审核、撤回 | 浏览、检索、看详情 |
-| 活动审核 | 通过 / 驳回 / 退回修改 | 查看审核进度与意见 | — |
-| 报名 | — | 查看名单、审核报名、导出 Excel | 报名、取消、候补 |
-| 签到 | — | 签到管理（按社团筛出进行中/报名中的活动）→ 发起签到（无条件 / 签到码 / 二维码，自定时长）、中途结束、看签到率、人工补签 | 按时段按方式签到（点一下即签 / 输入签到码 / 扫码或上传二维码图片） |
-| 评价 | 隐藏违规评价 | 回复评价 | 发表评价 |
-| 分类 | 活动分类、社团类型管理 | — | — |
-| 公告 | 发布系统公告 | 发布社团通知 | 浏览 |
-| 统计 | 平台总览、趋势图、分类饼图、社团排行 | 本社团活动统计 | 个人参与数据 |
-| 日志 | 操作日志查询 | — | — |
-
-完整 76 个功能点（含优先级编号 `U-01`、`A-07`、`S-05`…）见 [项目方案.md](./项目方案.md) 第七章。
+**横切关注点**：`AuthInterceptor` 统一解析 JWT 并写入 `UserContext`；`GlobalExceptionHandler` 把业务异常翻译成统一响应体；`JacksonConfig` 统一 `LocalDateTime` 序列化格式。
 
 ---
 
-## 四、业务流程
+## 核心业务流程
 
 ```
 负责人创建活动(草稿)
       ↓ 提交审核
-   待审核
-      ↓ 管理员审核
-   ├── 通过 ──→ 已发布(报名中) ──→ 学生报名
-   │                                  ├── 名额未满 → 报名成功(已通过)
-   │                                  └── 名额已满 → 候补队列(候补中)
-   │                                                   └── 有人取消 → 自动转正队首
-   ├── 驳回 ──→ 已驳回 ──(修改后重新提交)──→ 待审核
-   └── 退回修改 ──→ 草稿（保留审核意见）
-      ↓
-报名成功 → 负责人发起签到（无条件 / 签到码 / 二维码，可设时长）→ 学生在签到时间内按对应方式签到
-      ↓
-   活动结束 → 学生评价（1–5 星 + 文字） → 负责人 / 管理员查看统计
+    待审核 ──管理员驳回（须填意见）──→ 已驳回 ──(修改后重新提交)──→ 待审核
+      ↓ 管理员通过
+    报名中 ──→ 学生报名
+                ├── 名额未满 → 已通过（占名额）
+                └── 名额已满 → 候补中（waitlist_no 排队）
+                                └── 有人取消 → 队首自动转正
+      ↓ 到达开始时间（定时任务自动流转）
+    进行中 ──→ 负责人发起签到 ──→ 学生按方式签到
+      ↓ 到达结束时间
+    已结束 ──→ 学生评价 ──→ 负责人 / 管理员查看统计
 ```
 
 ### 状态机
 
-**活动状态**
+![活动状态机](<docs/images/fig-03-02-活动状态机.png>)
 
-| 值 | 状态 | 可执行动作 |
-| --- | --- | --- |
-| 0 | 草稿 | 编辑、删除、提交审核 |
-| 1 | 待审核 | 管理员通过/驳回/退回；负责人撤回 |
-| 2 | 已驳回 | 编辑、重新提交 |
-| 3 | 报名中 | 报名、候补；到开始时间自动转进行中 |
-| 4 | 进行中 | 签到；到结束时间自动转已结束 |
-| 5 | 已结束 | 评价、统计（终态） |
-| 6 | 已取消 | 终态 |
+**活动状态**（7 种）
 
-**报名状态**
+| 值 | 状态 | 允许动作 |
+| :---: | :--- | :--- |
+| 0 | 草稿 | 编辑 · 删除 · 提交审核 |
+| 1 | 待审核 | 管理员通过 / 驳回（驳回须填意见） |
+| 2 | 已驳回 | 编辑 · 重新提交 |
+| 3 | 报名中 | 报名 · 候补 · 删除；到开始时间自动转进行中 |
+| 4 | 进行中 | 发起签到 · 签到 · 人工补签；**不可删除** |
+| 5 | 已结束 | 评价 · 统计 · 删除（终态） |
+| 6 | 已取消 | 查看 · 删除（终态） |
+
+**报名状态**（5 种）
 
 | 值 | 状态 | 说明 |
-| --- | --- | --- |
-| 0 | 待审核 | 活动开启"报名需审核"时 |
+| :---: | :--- | :--- |
+| 0 | 待审核 | 活动开启「报名需审核」时 |
 | 1 | 已通过 | 占名额，可签到 |
 | 2 | 已取消 | 释放名额，触发候补转正 |
 | 3 | 候补中 | `waitlist_no` 记录排队序号 |
 | 4 | 已拒绝 | 负责人驳回申请 |
 
+### 报名与候补流转
+
+![报名与候补流程](<docs/images/fig-03-03-报名与候补流程.png>)
+
 ---
 
-## 五、目录结构
+## 设计要点
 
-```
-基于SpringBoot+Vue的高校社团活动发布与报名平台的设计与实现/
-├── README.md                  本文件：项目说明与快速开始
-├── 开发文档.md                 开发者手册：环境、规范、模块详解
-├── 项目方案.md                 需求与设计总纲（功能清单、权限矩阵、状态机）
-├── sql/
-│   ├── 01_schema.sql          建库建表（16 张表）
-│   ├── 02_seed.sql            基础种子数据
-│   └── 03_mock.sql            批量演示数据（可选导入）
-├── backend/                   Spring Boot 后端
-│   ├── pom.xml
-│   └── src/main/
-│       ├── java/com/club/platform/
-│       │   ├── ClubPlatformApplication.java
-│       │   ├── common/        统一响应、异常、分页
-│       │   ├── config/        MyBatis-Plus、WebMvc、Jackson 序列化
-│       │   ├── security/      JWT、认证拦截器、用户上下文、权限注解
-│       │   ├── constant/      活动/报名状态、签到方式、缓存 key
-│       │   ├── entity/        实体类
-│       │   ├── mapper/        Mapper 接口
-│       │   ├── service/       业务接口与实现
-│       │   ├── controller/    RESTful 控制器
-│       │   ├── dto/           请求对象
-│       │   ├── vo/            响应对象
-│       │   ├── aspect/        操作日志切面
-│       │   └── task/          定时任务（状态流转、浏览量回写）
-│       └── resources/
-│           ├── application.yml
-│           └── mapper/        复杂 SQL 的 XML
-├── frontend/                  Vue3 Web 端
-│   ├── package.json
-│   ├── vite.config.js
-│   └── src/{api,views,router,stores,components,utils,styles}
-├── miniprogram/               微信小程序
-│   ├── app.js / app.json / app.wxss
-│   └── pages/...
-├── scripts/                   一键启动/停止脚本（start.ps1 / stop.ps1）
-├── tests/                     接口自动化用例（306 条，13 个套件）
-│   ├── run.mjs                入口：node tests/run.mjs
-│   ├── reset-fixture.ps1      重置夹具库
-│   ├── lib/                   harness / api / fixture / jwt
-│   ├── fixtures/01_fixture.sql
-│   └── suites/01-auth.test.mjs ... 13-performance.test.mjs
-├── docs/                      设计文档、接口文档、测试报告、测试用例设计
-│   └── images/                论文插图（E-R 图、状态机、流程图；界面截图含个人信息，未入库）
+### 1. 名额绝不超卖：不用「先查后改」
+
+超卖的经典成因是「先 `SELECT` 判断剩余名额，再 `UPDATE` 扣减」——两步之间别人也能读到同样的剩余数。本项目把判断和扣减压进**一条 SQL**，用受影响行数判定成败：
+
+```sql
+UPDATE activity
+   SET enrolled_count = enrolled_count + 1
+ WHERE id = #{activityId}
+   AND enrolled_count < capacity
+   AND deleted = 0
 ```
 
+- 返回 `1` → 抢到名额，继续插入报名记录；
+- 返回 `0` → 名额已满，转入候补队列。
+
+配合 `activity_signup` 上的唯一索引 `uk_signup_activity_user(activity_id, user_id)`，双重保险：即使并发穿透到插入阶段，数据库也会用 `DuplicateKeyException` 拦下重复报名。**这条链路不依赖 Redis，缓存整体下线也不影响名额正确性。**
+
+### 2. 候补自动转正：一个事务里完成一串动作
+
+有人取消报名时，`SignupService.cancel` 在一个事务内依次执行：
+
+1. 把当前报名置为已取消（`status = 2`、记下取消时间、清空 `waitlist_no`）；
+2. 按「原来是否占名额」分别释放 `enrolled_count` 或 `waitlist_count`（`releaseSlot` 带 `> 0` 保护，不会减成负数）；
+3. 若原来占的是名额，调 `promoteFirstWaitlist`：先 `SELECT ... FOR UPDATE` 锁住活动行，再取 `waitlist_no` 最小的候补者转正 —— 转正的更新语句自带 `AND status = 3` 条件，防止并发下同一个人被转正两次。
+
+`waitlist_no` 在活动维度内递增，取消后不重排，保持「先来先得」的语义。
+
+> **这里有个已知漏洞**：锁是在「转正」这一步才加的，`cancel` 入口本身没有锁、`updateById` 也没带 `WHERE status = 1`，所以两个人同时点取消时两次都会通过状态检查，各自减一次名额（并发用例 `TC-CON-06` 实测 5 次并发取消全部成功）。名额计数会偏小。修法是把锁提到方法开头，或把更新改成带状态条件的原子语句。详见文末「已知限制」。
+
+### 3. 三种签到方式，由负责人发起时决定
+
+| 方式（`activity.checkin_mode`） | 值 | 学生端交互 |
+| :--- | :---: | :--- |
+| 无条件签到 | 1 | 点一下「立即签到」即完成 |
+| 签到码签到 | 2 | 输入负责人设定的签到码（可自定义，最长 64 字符） |
+| 二维码签到 | 3 | 扫负责人展示的二维码，或上传二维码图片识别 |
+
+签到记录表另用 `checkin_type` 区分实际发生的方式（1 扫码 / 2 人工补签 / 3 无条件 / 4 签到码），这样看名单能区分「到场是扫的码还是点的立即签到」。
+
+负责人发起签到时同时设定**持续时长**（1 分钟 ~ 7 天），系统写入 `activity.checkin_start_time` / `checkin_end_time`，取代原来「活动开始前 60 分钟 ~ 开始后 120 分钟」的写死窗口。中途可「结束签到」，把结束时间提前到当前时刻。
+
+两个实现细节：
+
+- **二维码图片解码**（ZXing `MultiFormatReader` + `TRY_HARDER`）失败时会**放大 2 倍重试一次**，应对手机截图分辨率偏低的情况；解码后不仅校验内容格式，还比对 `code` 与活动当前的签到码是否一致 —— 否则学生把昨天截图发群里，今天照样能签。
+- **二维码签到保留两条途径**：真机调摄像头扫码、无摄像头环境上传二维码图片。两者由配置 `club.checkin.qr-scan-mode`（`image` / `camera` / `both`）切换，后端转成两个布尔开关随会话下发，两端只按开关渲染，不在客户端写死逻辑。
+
+### 4. 缓存：只做能证明收益的事
+
+Redis 在这里承担三类工作，**都不参与正确性判定**：
+
+| 用途 | Key | TTL | 失效方式 |
+| :--- | :--- | :--- | :--- |
+| 浏览量累加 | `club:activity:view:`（Hash，field = 活动 ID） | 2 天 | 定时批量回写 |
+| 分类列表 | `club:category:activity` / `club:category:club` | 10 分钟 | 写操作主动删除 |
+| 统计聚合 | `club:stat:dashboard` / `club:stat:overview:*` | 60 秒 | 写操作事务提交后 SCAN 删除 |
+
+几个刻意的选择：
+
+- **浏览量用 Hash 累加 + 30 秒批量回写**，而不是每次浏览 `UPDATE activity SET view_count + 1`。后者高频访问时会在同一行上排队等行锁。回写时用 `HINCRBY -delta` **扣减而不是删除**字段 —— 删掉会把回写窗口内新产生的浏览一起吞掉。
+- **统计缓存只在事务提交后失效**。若在事务内就删缓存，存在这样的竞态：请求 A 删了缓存但尚未提交 → 请求 B 未命中，用旧数据回填 → A 才提交 → 缓存里留下脏数据，一直等到 TTL 过期。
+- **按前缀清理用 `SCAN` 不用 `KEYS`**。`KEYS` 会阻塞整个 Redis 实例。
+- **故障自动降级 + 自愈**：Redis 挂掉时所有读路径回落到数据库（功能不受影响，仅性能下降），`/api/health` 会显示 `"redis":"DEGRADED","cacheMode":"database-only"`；浏览量的定时回写任务每 30 秒顺带 `PING` 一次，连上即自动切回，**不需要重启后端**。
+
+> **关于「Redis 预扣名额」**：方案初期曾计划用它做第三层防护，实际评估后放弃 —— 缓存与数据库之间存在无法消除的不一致窗口，预扣成功而落库失败需要补偿回滚，预扣键丢失又得靠数据库兜底，而兜底逻辑本身就是上面那两行原子 SQL。在本科毕设的数据量级下，这一层只有性能收益却要承担补偿与对账的复杂度，性价比为负。详细论证见 [docs/系统设计与实现.md](./docs/系统设计与实现.md) 3.3.2。
+
+### 5. 权限：注解声明 + 数据级隔离
+
+- `AuthInterceptor` 统一解析 JWT 写入 `UserContext`；Controller 方法用 `@RequireRole` 声明所需角色（52 处），拦截器另实现 `@RequirePermission` 权限点校验，管理员默认通行；
+- **数据级隔离**在 Service 层做：负责人的列表查询带 `mine=true` 时按 `presidentId` 过滤（管理员不受限）；写操作统一走 `assertLeader(clubId)`，越权返回业务码 `3004`「仅本社团负责人可以操作」；
+- 负责人无法通过接口篡改 `presidentId` / `status` 这两个字段 —— 这两个赋值被限制在管理员分支内。
+
+### 6. 删除活动要连带清理，否则学生会看到「幽灵报名」
+
+`activity` 是逻辑删除，但报名 / 签到 / 评价表都以 `activity_id` 关联。学生端「我的报名」是拿报名记录回查活动补标题的 —— 活动被删后查不到，就会留下标题空白、状态未知的孤儿条目。
+
+所以删除动作在同一事务里依次清理 `activity_signup`、`activity_comment`、`activity_checkin`（这张表没有 `deleted` 字段，是物理删除），最后逻辑删除 `activity`；**进行中的活动禁止删除**，必须先结束或取消。
+
+批量删除接口逐条校验而非整批回滚：部分成功时返回 `{ deletedCount, skipped: [{ id, title, reason }] }`，把「为什么这条没删掉」明确告诉前端。
+
 ---
 
-## 六、数据库设计
+## 数据库设计
 
-共 16 张表：
+![E-R 图](<docs/images/fig-03-01-E-R图.png>)
 
-| # | 表名 | 中文名 | 说明 |
-| --- | --- | --- | --- |
-| 1 | `sys_role` | 角色表 | ADMIN / LEADER / STUDENT |
-| 2 | `sys_permission` | 权限表 | 功能权限点 |
-| 3 | `sys_role_permission` | 角色权限关联 | 角色 ↔ 权限 |
-| 4 | `sys_user` | 用户表 | 账号、实名、学院专业、openid |
-| 5 | `sys_user_role` | 用户角色关联 | 用户 ↔ 角色 |
-| 6 | `club_category` | 社团类型 | 学术科技 / 文化艺术 / 体育竞技 … |
-| 7 | `club` | 社团表 | 社团档案、负责人、成员数 |
-| 8 | `club_member` | 社团成员 | 成员与社团内角色 |
-| 9 | `activity_category` | 活动分类 | 讲座论坛 / 文艺演出 / 体育竞赛 … |
-| 10 | `activity` | 活动表 | 主表：名额、状态、签到码、评分 |
-| 11 | `activity_signup` | 报名表 | 报名 / 候补 / 审核，唯一索引防重 |
-| 12 | `activity_checkin` | 签到表 | 签到时间、方式、结果、IP |
-| 13 | `activity_comment` | 评价表 | 评分、内容、负责人回复 |
-| 14 | `notice` | 公告表 | 系统公告 + 社团通知 |
-| 15 | `sys_operation_log` | 操作日志 | 审计追溯 |
-| 16 | `sys_file` | 文件表 | 海报 / LOGO / 头像元数据 |
+共 **16 张表**：
 
-### 关键设计
+| 分组 | 表 |
+| :--- | :--- |
+| 权限体系 | `sys_role` · `sys_permission` · `sys_role_permission` · `sys_user` · `sys_user_role` |
+| 社团 | `club_category` · `club` · `club_member` |
+| 活动 | `activity_category` · `activity` |
+| 报名与签到 | `activity_signup` · `activity_checkin` |
+| 互动 | `activity_comment` · `notice` |
+| 支撑 | `sys_operation_log` · `sys_file` |
 
-- **`activity_signup` 唯一索引 `uk_signup_activity_user(activity_id, user_id)`**：从数据库层面杜绝重复报名
-- **冗余计数字段** `activity.enrolled_count` / `waitlist_count`：高频读场景避免 `COUNT(*)`，事务内同步更新
-- **`waitlist_no`**：活动维度内递增，取消后不重排，保持"先来先得"语义
-- **逻辑删除** `deleted` + 自动填充 `create_time` / `update_time`
-- **索引策略**：外键列、`status`、时间范围查询列（`start_time`）建普通索引
+**关键设计**
+
+- `activity_signup` 唯一索引 `uk_signup_activity_user(activity_id, user_id)` —— 数据库层面杜绝重复报名；
+- 冗余计数 `activity.enrolled_count` / `waitlist_count` —— 高频读场景避免 `COUNT(*)`，事务内同步维护，另有每日 03:00 的全表校准任务兜底；
+- `activity_checkin` 唯一索引 `uk_checkin_activity_user` —— 一人一活动只能签一次；
+- 逻辑删除 `deleted` + 自动填充 `create_time` / `update_time`；
+- 索引覆盖外键列、`status` 与时间范围查询列。
+
+完整的字段说明见 [docs/数据库设计说明书.md](./docs/数据库设计说明书.md)。
 
 ---
 
-## 七、快速开始
+## 快速开始
 
-> **想省事**：项目根目录双击 **`启动.bat`** —— 它会自动检查环境、起 MySQL、打包/启动后端 8088、启动前端 5273、验证数据库连通，最后自动打开浏览器。用完双击 **`停止.bat`** 收工。
-> 脚本本体在 `scripts/start.ps1`（启动）与 `scripts/stop.ps1`（停止），支持 `-Build`（强制重打包）、`-NoBrowser`、`-Timeout 180` 等参数。
-> 下面是手动分步的做法，出问题对照排查用。
+> **想省事**：项目根目录双击 **`启动.bat`**。它会自动检查环境、拉起 MySQL 与 Redis、按需打包并启动后端 8088、启动前端 5273、轮询健康检查并用真实账号试登录一次，最后打开浏览器。用完双击 **`停止.bat`**。
+> 脚本本体是 `scripts/start.ps1` / `scripts/stop.ps1`，`start.ps1` 支持 `-Build`（强制重打包）、`-NoBrowser`、`-NoPause`、`-Timeout`（默认 120 秒）；`stop.ps1` 支持 `-NoPause`、`-IncludeRedis`（默认不停 Redis）。
 
-### 7.1 环境要求
+### 环境要求
 
-| 组件 | 版本要求 | 本项目实测版本 |
-| --- | --- | --- |
-| JDK | 17+ | 17.0.6 (Corretto，路径 `C:\Java\jdk-17`) |
-| Maven | 3.6+ | 3.10.1 |
-| MySQL | 8.0+ | 8.0.28，端口 3306 |
-| Redis | 5.0+ | 5.0.14（**可选**，一键脚本会自动尝试启动；未启动自动降级） |
-| Node.js | 18+ | 24.16.0 |
+| 组件 | 要求 | 说明 |
+| :--- | :--- | :--- |
+| JDK | 17+ | 若系统默认是 1.8，需显式指定 `JAVA_HOME` |
+| Maven | 3.6+ | |
+| MySQL | 8.0+ | 默认 3306，账号 `root` / `123456` |
+| Redis | 5.0+ | **可选**，脚本会自动尝试启动；未启动则自动降级 |
+| Node.js | 18+ | |
 
-### 7.2 初始化数据库
+### 初始化数据库
 
 ```bash
-# 建库建表
 mysql -uroot -p123456 --default-character-set=utf8mb4 < sql/01_schema.sql
-
-# 基础种子数据（10 用户 / 5 社团 / 10 活动 / 15 报名 / 7 签到 / 5 评价 / 4 公告）
 mysql -uroot -p123456 --default-character-set=utf8mb4 < sql/02_seed.sql
-
-# 批量演示数据（可选，200 用户 / 80 活动，用于统计图表与压测）
+# 必须执行：给 activity 补签到方式与签到起止时间三个字段（实体类已引用，缺了会报 Unknown column）
+mysql -uroot -p123456 --default-character-set=utf8mb4 < sql/04_checkin_mode.sql
+# 可选：批量演示数据（200 用户 / 80 活动，用于统计图表效果）
 mysql -uroot -p123456 --default-character-set=utf8mb4 < sql/03_mock.sql
 ```
+
+> `01_schema.sql` 是改造前的基础表结构，`04_checkin_mode.sql` 是在它之上的增量脚本，两者缺一不可。`03_mock.sql` 只造演示数据，不装也能正常跑。
 
 **默认账号（密码统一 `123456`）**
 
 | 账号 | 角色 | 说明 |
-| --- | --- | --- |
-| `admin` | 管理员 | 平台最高权限账号 |
-| `leader1` | 社团负责人 | 李明，计算机协会 |
-| `leader2` | 社团负责人 | 王芳，篮球社 |
-| `leader3` | 社团负责人 | 陈晨，摄影协会 |
-| `student1` ~ `student6` | 学生 | 赵一鸣、钱多多、孙晓晓、李思远、周雨桐、吴俊杰 |
+| :--- | :--- | :--- |
+| `admin` | 管理员 | 平台最高权限 |
+| `leader1` | 社团负责人 | 计算机协会、青年志愿者协会、创业俱乐部 |
+| `leader2` | 社团负责人 | 篮球社 |
+| `leader3` | 社团负责人 | 摄影协会 |
+| `student1` ~ `student6` | 学生 | 用于报名 / 签到演示 |
 
-### 7.3 启动后端
+### 启动后端
 
-```powershell
-# 注意：若系统默认 java 是 1.8，必须显式指定 JDK 17
-$env:JAVA_HOME = "C:\Java\jdk-17"
-$env:Path = "$env:JAVA_HOME\bin;" + $env:Path
-
+```bash
 cd backend
-mvn -B -s C:\Maven\settings.xml clean package -DskipTests
+mvn -B clean package -DskipTests
 java -jar target/club-platform.jar
 ```
 
-或直接 `mvn spring-boot:run`。启动后访问 `http://localhost:8088/api/health` 验证。
+访问 `http://localhost:8088/api/health`，响应体固定形状为 `{ code, message, data, timestamp, success }`，其中 `data` 为 `{"status":"UP","redis":"UP","cacheMode":"redis"}`（Redis 未启动时后两项为 `DEGRADED` / `database-only`，不影响其他接口）。
 
-> **依赖仓库**：如果 Maven 默认的 `%USERPROFILE%\.m2\repository` 所在磁盘不可写，可用 `-s` 指定一份自定义 `settings.xml`，把 `localRepository` 指到其他目录，例如 `mvn -B -s C:\Maven\settings.xml clean package -DskipTests`。
+> 若 Maven 默认仓库目录不可写，用 `-s` 指定一份自定义 `settings.xml`，把 `localRepository` 指到可写目录。
 
-### 7.4 启动 Web 端
+### 启动 Web 端
 
-```powershell
+```bash
 cd frontend
 npm install
 npm run dev
 ```
 
-访问 `http://localhost:5273`。开发环境 Vite 已配置 `/api` 代理到 `http://localhost:8088`。
+访问 `http://localhost:5273`。Vite 已把 `/api` 与 `/files` 代理到 `http://localhost:8088`。
 
-### 7.5 启动小程序
+### 启动小程序
 
-1. 打开微信开发者工具
-2. 导入项目，目录选择 `miniprogram/`
-3. AppID 选择"测试号"即可（不使用真实微信登录）
-4. 修改 `config.js` 中的 `BASE_URL` 为 `http://127.0.0.1:8088`
-5. 开发者工具需勾选"不校验合法域名"
+1. 微信开发者工具 → 导入项目，目录选择 `miniprogram/`
+2. AppID 可用测试号（本项目未接入微信登录，走账号密码登录）
+3. 修改 `miniprogram/config.js` 的 `BASE_URL` 指向后端地址
+4. 开发者工具中勾选「不校验合法域名」
 
-### 7.6 生产部署（Nginx）
+> 注意：开发者工具自身没有摄像头，`wx.scanCode` 会用「选择图片」模拟取景，这是工具限制。真机上会正常调起相机。
 
-本项目当前只提供开发形态，仓库里**没有**现成的 Nginx 配置与 `prod` 配置档，按下面四步自己做：
+---
+
+## 自动化测试
+
+项目自带 **306 条**接口用例、13 个套件，零第三方依赖（Node.js 原生 `fetch` + 自写断言），覆盖认证、活动、报名、签到、评价、社团、用户、公告、文件、统计、安全、并发与性能。
 
 ```bash
-# 1) 构建前端（产物在 frontend/dist）
-cd frontend && npm run build
+# 1) 准备夹具库（脚本带护栏，指向生产库会直接拒绝执行）
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/reset-fixture.ps1
 
-# 2) 打包后端（产物 backend/target/club-platform.jar）
-cd ../backend && mvn -s C:\Maven\settings.xml clean package -DskipTests
-
-# 3) 启动后端（后台常驻，8088 可改成想要的端口）
-java -jar backend/target/club-platform.jar --server.port=8088
-```
-
-Nginx 要做两件事：把 `frontend/dist` 当静态根目录，把 `/api` 与 `/files` 反代到后端：
-
-```nginx
-server {
-    listen       80;
-    server_name  localhost;
-
-    root  D:/path/to/frontend/dist;
-    index index.html;
-
-    location / {
-        try_files $uri $uri/ /index.html;   # Vue Router history 模式必需
-    }
-
-    location /api/ {
-        proxy_pass http://127.0.0.1:8088;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    }
-
-    location /files/ {                       # 上传文件（Spring 静态映射）
-        proxy_pass http://127.0.0.1:8088;
-    }
-}
-```
-
-上线前还要改 `application.yml` 里的数据库密码与 `club.jwt.secret`，别把开发用的值带上生产。
-
-### 7.7 跑自动化测试
-
-项目自带 306 条接口用例，零第三方依赖。要点是**别打生产库**：另建 `club_platform_test`，
-把后端起在 8090，导入夹具后一条命令跑完。
-
-```powershell
-# 1) 重置夹具（脚本自带护栏，Database 写成 club_platform 会直接拒绝执行）
-powershell -NoProfile -ExecutionPolicy Bypass -File tests\reset-fixture.ps1
-
-# 2) 跑全部 306 条
+# 2) 跑全部
 node tests/run.mjs
 
-# 只看某一组 / 某一条
+# 只跑某组 / 某条
 node tests/run.mjs signup
 node tests/run.mjs --grep TC-CON-03
 ```
 
-实测结果：306 条全部通过，耗时约 30~35 秒。用例明细与设计思路见
-[docs/测试用例设计.md](./docs/测试用例设计.md)，跑测步骤与写用例的注意事项见
-[开发文档.md](./开发文档.md) 第七节。
+| 套件 | 用例数 | 套件 | 用例数 |
+| :--- | :---: | :--- | :---: |
+| 01-auth 认证 | 22 | 08-notice 公告 | 21 |
+| 02-activity 活动 | 30 | 09-file 文件 | 31 |
+| 03-signup 报名 | 28 | 10-stat 统计 | 16 |
+| 04-checkin 签到 | 19 | 11-security 安全 | 35 |
+| 05-comment 评价 | 19 | 12-concurrency 并发 | 12 |
+| 06-club 社团 | 30 | 13-performance 性能 | 16 |
+| 07-user 用户 | 27 | **合计** | **306** |
+
+测试默认打 `http://127.0.0.1:8090` + `club_platform_test` 库，与开发库隔离。用例明细见 [docs/测试用例设计.md](./docs/测试用例设计.md)，结论与压测数据见 [docs/测试报告.md](./docs/测试报告.md)。
 
 ---
 
-## 八、接口约定
+## 项目结构
 
-### 统一响应体
-
-```json
-{
-  "code": 200,
-  "message": "操作成功",
-  "data": {},
-  "timestamp": 1732086000000
-}
+```
+.
+├── backend/               Spring Boot 后端（124 个 Java 文件）
+│   └── src/main/
+│       ├── java/com/club/platform/
+│       │   ├── common/    统一响应、异常、分页
+│       │   ├── config/    MyBatis-Plus、WebMvc、Jackson
+│       │   ├── security/  JWT、拦截器、用户上下文、权限注解
+│       │   ├── constant/  状态常量、签到方式、缓存 key
+│       │   ├── entity/ mapper/ service/ controller/ dto/ vo/
+│       │   ├── aspect/    操作日志切面
+│       │   └── task/      定时任务（状态流转、浏览量回写）
+│       └── resources/
+│           └── application.yml
+│                          （复杂 SQL 以 @Select / @Update 注解写在 Mapper 接口里）
+├── frontend/              Vue 3 Web 端（33 个页面）
+│   └── src/{api,views,router,stores,components,layout,utils,styles}
+├── miniprogram/           微信小程序（13 个页面）
+│   ├── app.js / app.json / app.wxss / config.js
+│   └── pages/{index,activity,club,notice,my,checkin,login}
+├── sql/                   01_schema / 02_seed / 03_mock / 增量脚本
+├── tests/                 306 条接口用例（13 个套件）
+├── docs/                  设计文档、接口文档、测试报告
+│   └── images/            示意图（E-R 图、状态机、流程图）
+├── scripts/               一键启停与运维脚本
+├── 启动.bat / 停止.bat
+└── *.md                   项目方案、开发文档、启动说明
 ```
 
-- `code = 200` 成功，其余为业务错误码
-- 错误码区间：`1xxx` 账号权限、`2xxx` 活动、`3xxx` 报名、`4xxx` 签到、`5xxx` 评价、`6xxx` 社团、`7xxx` 文件
-
-### 分页约定
-
-请求：`page`（从 1 开始）、`size`
-响应：`{ records, total, current, size, pages }`
-
-### 认证
-
-请求头 `Authorization: Bearer <token>`，Token 有效期 7 天。
-
-### 路径规范
-
-`/api/{模块}/{资源}`，动作型接口 `/api/{模块}/{资源}/{id}/{action}`
-
-完整接口文档见 [docs/接口文档.md](./docs/接口文档.md)。
-
 ---
 
-## 九、开发里程碑
+## 文档
 
-| 阶段 | 内容 | 状态 |
-| --- | --- | --- |
-| M0 | 环境验证、16 张表、种子数据 | ✅ 已完成 |
-| M1 | 后端基础设施：统一响应、异常、JWT、RBAC、日志、文件上传 | ✅ 已完成 |
-| M2 | 后端核心业务：用户权限、社团、活动、报名候补、签到、评价、公告、统计 | ✅ 已完成 |
-| M3 | 后端联调：接口冒烟、并发压测、异常验证 | ✅ 已完成 |
-| M4 | Web 端 31 个页面 | ✅ 已完成 |
-| M5 | 小程序 13 个页面 | ✅ 已完成 |
-| M6 | 端到端联调、部署、全流程走查、界面截图 | ✅ 已完成 |
-| M7 | 系统设计文档、数据库设计文档、接口文档、测试报告 | ✅ 已完成 |
-| M8 | 毕业论文 | ✅ 已完成 |
-
----
-
-## 十、相关文档
-
-| 文档 | 说明 |
-| --- | --- |
-| [项目方案.md](./项目方案.md) | 需求与设计总纲：76 个功能点、权限矩阵、状态机、数据库设计、页面规划 |
-| [启动说明.md](./启动说明.md) | 从零拉起项目：环境、连库、一键启动、常见问题 |
+| 文档 | 内容 |
+| :--- | :--- |
+| [项目方案.md](./项目方案.md) | 需求与设计总纲：功能点清单、权限矩阵、状态机、数据库设计、页面规划 |
 | [开发文档.md](./开发文档.md) | 开发者手册：环境搭建、代码规范、模块详解、测试、常见问题 |
-| [docs/接口文档.md](./docs/接口文档.md) | 全部 RESTful 接口说明与示例 |
+| [启动说明.md](./启动说明.md) | 从零拉起项目：环境清单、连库、一键启动、故障排查 |
+| [docs/系统设计与实现.md](./docs/系统设计与实现.md) | 架构、模块划分、核心流程的实现说明 |
 | [docs/数据库设计说明书.md](./docs/数据库设计说明书.md) | E-R 图、表结构详表、索引说明 |
-| [docs/测试用例设计.md](./docs/测试用例设计.md) | 306 条用例的设计方法、明细、缺陷清单与运行方式 |
+| [docs/接口文档.md](./docs/接口文档.md) | 92 个 REST 接口的路径、参数、响应示例 |
+| [docs/测试用例设计.md](./docs/测试用例设计.md) | 306 条用例的设计方法与明细 |
 | [docs/测试报告.md](./docs/测试报告.md) | 功能测试结论、并发压测结果、已知问题 |
-| [docs/系统设计与实现.md](./docs/系统设计与实现.md) | 架构、模块、核心流程的实现说明 |
-| `docs/images/` | 论文插图：E-R 图、状态机、流程图（界面截图含演示账号姓名/学号/学院，已由 `.gitignore` 排除） |
 
 ---
 
-## 十一、说明
+## 已知限制
 
-本项目为本科毕业设计作品，代码与文档均为原创实现，用于教学与答辩演示。
+写在这里是为了让评估者少走弯路，也避免后续误判：
+
+- **并发下候补序号会重复**：`ActivitySignupMapper.nextWaitlistNo` 是 `SELECT IFNULL(MAX(waitlist_no), 0) + 1 ... WHERE activity_id = ?`，这条查询没有加锁。多个事务同时进入候补分支时会读到同一个 `MAX`，拿到相同序号（并发用例 `TC-CON-03` 实测 10 个候补全部拿到 `waitlist_no = 1`）。名额计数不受影响，但候补的「先来先得」顺序会失效。正确做法是取号前先 `selectByIdForUpdate` 锁活动行，或用 Redis `INCR`。
+- **并发取消同一报名会重复释放名额**：`SignupService.cancel` 先 `selectById` 读状态、再 `updateById` 改状态，既没加行锁也没在 `UPDATE` 上带 `WHERE status = 1` 条件。两个人同时点「取消」时两次都会通过状态检查，各自把 `enrolled_count` 减 1（`TC-CON-06` 实测 5 次并发取消全部返回成功），计数会比实际通过人数偏小。
+- **签到码空间小且无唯一约束**：`generateCheckinCode()` 是 `"CK" + yyyyMMddHHmm + 三位随机数`，同一分钟内只有 1000 种取值，而 `activity.checkin_code` 上没有唯一索引。活动量大时存在撞码风险 —— 学生输入本活动的码，可能签到落到另一个同码活动上（`TC-CHK-19` 实测有重复）。
+- **取消报名后不能再次报名同一活动**：`uk_signup_activity_user(activity_id, user_id)` 是普通唯一索引，取消只是把 `status` 置为 2、物理行仍然存在，所以同一用户再次报名会撞唯一索引，被兜底捕获后返回 `2005 你已报名该活动`。修复方向是取消时物理删除该行，或把索引改为只约束有效状态（`status IN (0,1,3)` 的函数索引）。当前版本未修，演示时请避开"取消后重报"这条路径。
+- **部分业务异常返回 500 而非语义码**：归类在 `BusinessException(String)` 的校验失败（分类重名、社团重名、重复入社、负责人退社、删除仍有活动的社团等）统一落到 `ResultCode.ERROR`（业务码 `500`），而 `ResultCode` 里其实已定义了 `409` / `6002` 等更贴切的码。功能上会拦住，但前端只能提示「服务器开小差了」。完整清单见 [docs/测试报告.md](./docs/测试报告.md) 6.2 的 `T-01`。
+- **未实现微信登录**：小程序登录页有「微信一键登录」按钮，但后端没有对应接口（`/api/auth/wx-login` 只在 `WebMvcConfig` 的免登录白名单里预留了路径，`AuthController` 中并无该方法），点击会返回 `500`。请用「快速开始 → 默认账号」里的账号密码登录。
+- **负责人统计未按社团隔离**：`/api/stat/*` 只校验 `ADMIN` / `LEADER` 角色，SQL 未按 `club_id` 过滤，所以负责人看到的看板与管理员一致。若要做成「只看本社团」，需在 `StatMapper` 的九条查询上补社团条件。
+- **无生产部署产物**：仓库只有开发形态，没有 Nginx 配置与 `prod` 配置档；上线需自行构建并配置反向代理。
+- **未做容器化与 CI**：没有 Dockerfile / docker-compose / 流水线配置。
+- **压测规模有限**：并发用例验证的是正确性（不超卖、不重复签到），未做长时间高负载压测，因此不提供 QPS 类指标。
+- **界面截图未入库**：`docs/images/` 只保留不含个人信息的示意图；界面截图含演示账号的姓名与学号，已由 `.gitignore` 排除。
+- **单机单实例**：定时任务与缓存均按单实例设计，多实例部署需要引入分布式锁与任务调度协调。
+
+---
+
+<div align="center">
+
+
+
+</div>
