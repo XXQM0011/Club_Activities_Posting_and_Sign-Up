@@ -182,7 +182,7 @@ CREATE TABLE activity (
     waitlist_count     INT           NOT NULL DEFAULT 0 COMMENT '候补人数',
     need_audit         TINYINT       NOT NULL DEFAULT 0 COMMENT '报名是否需要审核 1是 0否',
     checkin_code       VARCHAR(64)            DEFAULT NULL COMMENT '签到码',
-    status             TINYINT       NOT NULL DEFAULT 0 COMMENT '状态 0草稿 1待审核 2已驳回 3报名中 4进行中 5已结束 6已取消',
+    status             TINYINT       NOT NULL DEFAULT 0 COMMENT '状态 0草稿 1待审核 2已驳回 3报名中 4进行中 5已结束 6已取消 7审核不通过',
     audit_user_id      BIGINT                 DEFAULT NULL COMMENT '审核人ID',
     audit_time         DATETIME               DEFAULT NULL COMMENT '审核时间',
     audit_remark       VARCHAR(500)           DEFAULT NULL COMMENT '审核意见',

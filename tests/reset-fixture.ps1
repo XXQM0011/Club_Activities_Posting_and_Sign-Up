@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     重置测试夹具库（tests/fixtures/01_fixture.sql），让测试用例可以反复跑。
 

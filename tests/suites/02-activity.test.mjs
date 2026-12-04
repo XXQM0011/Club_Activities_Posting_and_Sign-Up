@@ -106,6 +106,68 @@ describe('TC-ACT 活动管理', () => {
     eq(after.title, payload.title);
   });
 
+  it('TC-ACT-06c', '管理员「审核不通过」（result=3）后状态为 7，且理由必填', async () => {
+    const leader = await Api.of(BASE, ACCOUNT.leader1, '123456');
+    const admin = await Api.of(BASE, ACCOUNT.admin, '123456');
+    const id = await createActivity(leader, { clubId: 1, submit: true });
+
+    const noRemark = await admin.err('POST', `/api/activity/${id}/audit`, { body: { result: 3 } });
+    eq(noRemark.code, CODE.BAD_REQUEST);
+    includes(noRemark.message, '审核意见');
+
+    const bad = await admin.err('POST', `/api/activity/${id}/audit`, { body: { result: 9, remark: 'x' } });
+    eq(bad.code, CODE.BAD_REQUEST);
+
+    await admin.data('POST', `/api/activity/${id}/audit`, {
+      body: { result: 3, remark: '活动内容违反校规' },
+    });
+    const detail = await admin.data('GET', `/api/activity/${id}`);
+    eq(detail.status, ACTIVITY_STATUS.DENIED, '审核不通过应为状态 7');
+    eq(detail.auditRemark, '活动内容违反校规');
+  });
+
+  it('TC-ACT-06d', '状态 7 的活动不可编辑、不可重新提交（均 2002）', async () => {
+    const leader = await Api.of(BASE, ACCOUNT.leader1, '123456');
+    const admin = await Api.of(BASE, ACCOUNT.admin, '123456');
+    const id = await createActivity(leader, { clubId: 1, submit: true });
+    await admin.data('POST', `/api/activity/${id}/audit`, {
+      body: { result: 3, remark: '属于明令禁止的活动' },
+    });
+
+    const e1 = await leader.err('PUT', '/api/activity', {
+      body: {
+        id,
+        title: '试图改名',
+        categoryId: 1,
+        clubId: 1,
+        startTime: minutesFromNow(60 * 48),
+        endTime: minutesFromNow(60 * 50),
+        signupStartTime: minutesFromNow(-30),
+        signupEndTime: minutesFromNow(60 * 40),
+        capacity: 20,
+      },
+    });
+    eq(e1.code, CODE.ACTIVITY_STATUS_ERROR);
+    includes(e1.message, '审核不通过');
+
+    const e2 = await leader.err('POST', `/api/activity/${id}/submit`);
+    eq(e2.code, CODE.ACTIVITY_STATUS_ERROR);
+    includes(e2.message, '审核不通过');
+  });
+
+  it('TC-ACT-06e', '状态 7 的活动不可取消，防止绕回可展示状态（2002）', async () => {
+    const leader = await Api.of(BASE, ACCOUNT.leader1, '123456');
+    const admin = await Api.of(BASE, ACCOUNT.admin, '123456');
+    const id = await createActivity(leader, { clubId: 1, submit: true });
+    await admin.data('POST', `/api/activity/${id}/audit`, {
+      body: { result: 3, remark: '属于明令禁止的活动' },
+    });
+
+    const e = await leader.err('POST', `/api/activity/${id}/cancel`);
+    eq(e.code, CODE.ACTIVITY_STATUS_ERROR);
+    includes(e.message, '不能取消');
+  });
+
   it('TC-ACT-08', '非草稿非驳回状态的活动不允许编辑（2002）', async () => {
     const leader = await Api.of(BASE, ACCOUNT.leader1, '123456');
     const admin = await Api.of(BASE, ACCOUNT.admin, '123456');

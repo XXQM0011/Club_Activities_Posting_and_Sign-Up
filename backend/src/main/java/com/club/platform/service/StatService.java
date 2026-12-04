@@ -120,7 +120,8 @@ public class StatService {
                     int[] allStatus = {
                             ActivityStatus.DRAFT, ActivityStatus.PENDING, ActivityStatus.REJECTED,
                             ActivityStatus.SIGNUP_OPEN, ActivityStatus.ONGOING,
-                            ActivityStatus.FINISHED, ActivityStatus.CANCELLED
+                            ActivityStatus.FINISHED, ActivityStatus.CANCELLED,
+                            ActivityStatus.DENIED
                     };
                     for (int status : allStatus) {
                         Map<String, Object> item = new LinkedHashMap<>();

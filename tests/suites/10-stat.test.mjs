@@ -144,13 +144,13 @@ describe('TC-STA 统计分析', () => {
     }
   });
 
-  it('TC-STA-09', '活动状态分布覆盖 7 种状态且名称正确', async () => {
+  it('TC-STA-09', '活动状态分布覆盖 8 种状态且名称正确', async () => {
     const { admin } = await ctx();
     const d = await admin.data('GET', '/api/stat/status');
     isArray(d, '状态分布应为数组');
-    eq(d.length, 7, '应固定返回 7 个状态');
+    eq(d.length, 8, '应固定返回 8 个状态');
     const names = d.map((x) => x.name);
-    for (const n of ['草稿', '待审核', '已驳回', '报名中', '进行中', '已结束', '已取消']) {
+    for (const n of ['草稿', '待审核', '已驳回', '报名中', '进行中', '已结束', '已取消', '审核不通过']) {
       includes(names, n);
     }
     for (const x of d) {

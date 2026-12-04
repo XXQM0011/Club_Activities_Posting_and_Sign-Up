@@ -7,10 +7,16 @@
     </el-page-header>
 
     <div class="page-card">
-      <el-alert v-if="isEdit && form.status === 2 && rejectRemark" type="error" :closable="false" show-icon class="mb-16">
-        <template #title>该活动审核不通过，原因：{{ rejectRemark }}</template>
+      <el-alert v-if="isEdit && form.status === 2 && rejectRemark" type="warning" :closable="false" show-icon class="mb-16">
+        <template #title>该活动被驳回，原因：{{ rejectRemark }}</template>
         <div v-if="auditMeta" class="reject-meta">{{ auditMeta }}</div>
         修改后可重新提交审核。
+      </el-alert>
+
+      <el-alert v-if="isEdit && isDenied" type="error" :closable="false" show-icon class="mb-16">
+        <template #title>该活动已被审核不通过：{{ rejectRemark }}</template>
+        <div v-if="auditMeta" class="reject-meta">{{ auditMeta }}</div>
+        审核不通过是终态，不能再修改或重新提交，如需办活动请另行创建。
       </el-alert>
 
       <el-form ref="formRef" :model="form" :rules="rules" label-width="110px" class="activity-form">
@@ -147,8 +153,8 @@
         </el-form-item>
 
         <el-form-item>
-          <el-button type="primary" :loading="submitting" @click="handleSave(true)">保存并提交审核</el-button>
-          <el-button :loading="saving" @click="handleSave(false)">保存草稿</el-button>
+          <el-button type="primary" :loading="submitting" :disabled="isDenied" @click="handleSave(true)">保存并提交审核</el-button>
+          <el-button :loading="saving" :disabled="isDenied" @click="handleSave(false)">保存草稿</el-button>
           <el-button @click="$router.push('/leader/activities')">取消</el-button>
         </el-form-item>
       </el-form>
@@ -179,6 +185,8 @@ const auditMeta = ref('')
 const formRef = ref()
 
 const isEdit = computed(() => !!route.params.id)
+// 审核不通过（status=7）是终态：禁止编辑与重新提交
+const isDenied = computed(() => isEdit.value && form.status === 7)
 
 const form = reactive({
   id: null,
@@ -281,6 +289,10 @@ async function loadDetail() {
 }
 
 async function handleSave(needSubmit) {
+  if (isDenied.value) {
+    ElMessage.warning('该活动已被审核不通过，不能修改或重新提交')
+    return
+  }
   await formRef.value.validate()
   if (!validateTime()) return
 

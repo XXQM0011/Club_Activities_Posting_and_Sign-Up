@@ -23,6 +23,7 @@
           <el-radio-button :value="3">报名中</el-radio-button>
           <el-radio-button :value="4">进行中</el-radio-button>
           <el-radio-button :value="5">已结束</el-radio-button>
+          <el-radio-button :value="7">审核不通过</el-radio-button>
           <el-radio-button :value="6">已取消</el-radio-button>
         </el-radio-group>
         <el-input
@@ -100,22 +101,30 @@
           <template #default="{ row }">
             <StatusTag :value="row.status" kind="activity" />
             <el-popover
-              v-if="row.status === 2 && row.auditRemark"
+              v-if="(row.status === 2 || row.status === 7) && row.auditRemark"
               placement="bottom"
               :width="300"
               trigger="click"
             >
               <template #reference>
-                <div class="reject-tip">查看驳回原因</div>
+                <div class="reject-tip" :class="{ 'reject-tip-denied': row.status === 7 }">
+                  {{ row.status === 7 ? '查看不通过理由' : '查看驳回原因' }}
+                </div>
               </template>
               <div class="reject-detail">
-                <div class="reject-detail-title">审核不通过</div>
+                <div class="reject-detail-title" :class="{ 'is-denied': row.status === 7 }">
+                  {{ row.status === 7 ? '审核不通过' : '驳回' }}
+                </div>
                 <div class="reject-detail-body">{{ row.auditRemark }}</div>
                 <div class="reject-detail-meta">
                   {{ row.auditUserName || '管理员' }}
                   <span v-if="row.auditTime"> · {{ row.auditTime }}</span>
                 </div>
-                <div class="reject-detail-hint">修改后可重新提交审核</div>
+                <div class="reject-detail-hint">
+                  {{ row.status === 7
+                    ? '该活动已作废，不能修改也不能重新提交，请另建活动'
+                    : '修改后可重新提交审核' }}
+                </div>
               </div>
             </el-popover>
           </template>
@@ -405,17 +414,25 @@ onMounted(loadData)
 
 .reject-tip {
   font-size: 12px;
-  color: #f56c6c;
+  color: #e6a23c;
   cursor: pointer;
   margin-top: 4px;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
+.reject-tip-denied {
+  color: #f56c6c;
+}
+
 .reject-detail-title {
   font-weight: 600;
-  color: #f56c6c;
+  color: #e6a23c;
   margin-bottom: 6px;
+}
+
+.reject-detail-title.is-denied {
+  color: #f56c6c;
 }
 
 .reject-detail-body {

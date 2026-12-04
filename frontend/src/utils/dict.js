@@ -1,12 +1,14 @@
-// 活动状态：0草稿 1待审核 2已驳回 3报名中 4进行中 5已结束 6已取消
+// 活动状态：0草稿 1待审核 2已驳回 3报名中 4进行中 5已结束 6已取消 7审核不通过
+// 2 已驳回：负责人可修改后重新提交；7 审核不通过：终态，不可修改、不可重新提交
 export const ACTIVITY_STATUS = {
   0: { text: '草稿', type: 'info' },
   1: { text: '待审核', type: 'warning' },
-  2: { text: '已驳回', type: 'danger' },
+  2: { text: '已驳回', type: 'warning' },
   3: { text: '报名中', type: 'success' },
   4: { text: '进行中', type: 'primary' },
   5: { text: '已结束', type: 'info' },
   6: { text: '已取消', type: 'danger' },
+  7: { text: '审核不通过', type: 'danger' },
 }
 
 // 报名状态：0待审核 1已通过 2已取消 3候补中 4已拒绝

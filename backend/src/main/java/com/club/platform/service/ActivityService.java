@@ -217,7 +217,7 @@ public class ActivityService {
         // 非管理员看不到草稿/待审核/已驳回的活动
         LoginUser user = UserContext.get();
         boolean isAdmin = user != null && user.hasRole(RoleCode.ADMIN);
-        if (!isAdmin && activity.getStatus() < ActivityStatus.SIGNUP_OPEN) {
+        if (!isAdmin && ActivityStatus.isUnpublished(activity.getStatus())) {
             boolean isOwner = user != null && clubService.leaderClubIds(user.getUserId())
                     .contains(activity.getClubId());
             if (!isOwner) {
@@ -285,7 +285,11 @@ public class ActivityService {
         }
         clubService.assertLeader(exist.getClubId());
 
-        if (exist.getStatus() != ActivityStatus.DRAFT && exist.getStatus() != ActivityStatus.REJECTED) {
+        if (ActivityStatus.isDenied(exist.getStatus())) {
+            throw new BusinessException(ResultCode.ACTIVITY_STATUS_ERROR,
+                    "该活动已被审核不通过，不能再修改或重新提交");
+        }
+        if (!ActivityStatus.isResubmittable(exist.getStatus())) {
             throw new BusinessException(ResultCode.ACTIVITY_STATUS_ERROR,
                     "仅草稿或已驳回的活动可以编辑，当前状态：" + ActivityStatus.text(exist.getStatus()));
         }
@@ -314,7 +318,10 @@ public class ActivityService {
             throw new BusinessException(ResultCode.ACTIVITY_NOT_FOUND);
         }
         clubService.assertLeader(activity.getClubId());
-        if (activity.getStatus() != ActivityStatus.DRAFT && activity.getStatus() != ActivityStatus.REJECTED) {
+        if (ActivityStatus.isDenied(activity.getStatus())) {
+            throw new BusinessException(ResultCode.ACTIVITY_STATUS_ERROR, "该活动已被审核不通过，不能再提交审核");
+        }
+        if (!ActivityStatus.isResubmittable(activity.getStatus())) {
             throw new BusinessException(ResultCode.ACTIVITY_STATUS_ERROR, "当前状态不能提交审核");
         }
         Activity update = new Activity();
@@ -330,6 +337,16 @@ public class ActivityService {
 
     /**
      * 管理员审核
+     * <p>三种结果：</p>
+     * <ul>
+     *   <li>1 通过 —— 活动直接进入「报名中」（{@link ActivityStatus#SIGNUP_OPEN}）</li>
+     *   <li>2 驳回 —— 进入「已驳回」（{@link ActivityStatus#REJECTED}），负责人可修改后重新提交；
+     *       适合资料不全、时间地点写错这类只需要改一改就能再报的情况</li>
+     *   <li>3 审核不通过 —— 进入「审核不通过」（{@link ActivityStatus#DENIED}），是终态：
+     *       负责人既不能编辑也不能重新提交，只能另建活动。适合活动内容违规、
+     *       被明令禁止这类修改也救不回来的情况</li>
+     * </ul>
+     * <p>2 与 3 都必须写明理由，理由会回显在负责人端。</p>
      */
     @Transactional(rollbackFor = Exception.class)
     public void audit(Long id, ActivityAuditDTO dto) {
@@ -340,20 +357,32 @@ public class ActivityService {
         if (activity.getStatus() != ActivityStatus.PENDING) {
             throw new BusinessException(ResultCode.ACTIVITY_NOT_AUDIT_TARGET);
         }
-        if (dto.getResult() == 2 && !StringUtils.hasText(dto.getRemark())) {
-            throw new BusinessException(ResultCode.BAD_REQUEST, "驳回时必须填写审核意见");
+        int result = dto.getResult() == null ? 0 : dto.getResult();
+        if (result != 1 && !StringUtils.hasText(dto.getRemark())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST, "驳回或审核不通过时必须填写审核意见");
         }
+
+        int targetStatus = switch (result) {
+            case 1 -> ActivityStatus.SIGNUP_OPEN;
+            case 2 -> ActivityStatus.REJECTED;
+            case 3 -> ActivityStatus.DENIED;
+            default -> throw new BusinessException(ResultCode.BAD_REQUEST, "审核结果取值有误");
+        };
 
         Activity update = new Activity();
         update.setId(id);
-        update.setStatus(dto.getResult() == 1 ? ActivityStatus.SIGNUP_OPEN : ActivityStatus.REJECTED);
+        update.setStatus(targetStatus);
         update.setAuditUserId(UserContext.getUserId());
         update.setAuditTime(LocalDateTime.now());
         update.setAuditRemark(dto.getRemark());
         activityMapper.updateById(update);
 
-        log.info("活动【{}】(id={}) 审核{}，审核人={}", activity.getTitle(), id,
-                dto.getResult() == 1 ? "通过" : "驳回", UserContext.getUserId());
+        String actionText = switch (result) {
+            case 1 -> "通过";
+            case 2 -> "驳回";
+            default -> "审核不通过";
+        };
+        log.info("活动【{}】(id={}) 审核{}，审核人={}", activity.getTitle(), id, actionText, UserContext.getUserId());
         cacheService.evictStatsAfterCommit();
     }
 
@@ -451,6 +480,10 @@ public class ActivityService {
         clubService.assertLeader(activity.getClubId());
         if (activity.getStatus() == ActivityStatus.FINISHED) {
             throw new BusinessException(ResultCode.ACTIVITY_STATUS_ERROR, "已结束的活动不能取消");
+        }
+        // 审核不通过是终态，不允许通过"取消"变相恢复成一个可展示的状态
+        if (ActivityStatus.isDenied(activity.getStatus())) {
+            throw new BusinessException(ResultCode.ACTIVITY_STATUS_ERROR, "该活动已被审核不通过，不能取消，请另建活动");
         }
         Activity update = new Activity();
         update.setId(id);

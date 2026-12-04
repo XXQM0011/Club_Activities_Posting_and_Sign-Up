@@ -166,6 +166,7 @@ export const ACTIVITY_STATUS = {
   ONGOING: 4,
   FINISHED: 5,
   CANCELLED: 6,
+  DENIED: 7,
 };
 
 export const SIGNUP_STATUS = {

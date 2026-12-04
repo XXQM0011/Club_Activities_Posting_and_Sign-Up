@@ -67,7 +67,7 @@ public class Activity implements Serializable {
     /** 本次签到结束时间 */
     private LocalDateTime checkinEndTime;
 
-    /** 0草稿 1待审核 2已驳回 3报名中 4进行中 5已结束 6已取消 */
+    /** 0草稿 1待审核 2已驳回 3报名中 4进行中 5已结束 6已取消 7审核不通过 */
     private Integer status;
 
     private Long auditUserId;

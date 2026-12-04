@@ -3,7 +3,7 @@
     <div class="page-header">
       <div>
         <h2 class="page-title">活动审核</h2>
-        <p class="page-sub">审核社团提交的活动申请，可通过；不宜举办的活动可直接「审核不通过」并写明理由，负责人端会看到该理由</p>
+        <p class="page-sub">审核社团提交的活动申请：可通过；资料有问题选「驳回」，负责人可修改后重新提交；活动违规或被明令禁止选「审核不通过」，该状态是终态，负责人不能再修改或提交</p>
       </div>
       <el-button :icon="Refresh" @click="loadData">刷新</el-button>
     </div>
@@ -78,12 +78,13 @@
           </template>
         </el-table-column>
         <el-table-column prop="createTime" label="提交时间" width="165" align="center" />
-        <el-table-column label="操作" width="260" fixed="right" align="center">
+        <el-table-column label="操作" width="320" fixed="right" align="center">
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click="openDetail(row)">详情</el-button>
             <template v-if="row.status === 1">
               <el-button link type="success" size="small" @click="handleAudit(row, 1)">通过</el-button>
-              <el-button link type="danger" size="small" @click="handleAudit(row, 2)">审核不通过</el-button>
+              <el-button link type="warning" size="small" @click="handleAudit(row, 2)">驳回</el-button>
+              <el-button link type="danger" size="small" @click="handleAudit(row, 3)">审核不通过</el-button>
             </template>
           </template>
         </el-table-column>
@@ -128,7 +129,7 @@
         <div v-if="detail.auditRemark" class="audit-remark">
           <el-alert
             :title="`审核意见：${detail.auditRemark}`"
-            :type="detail.status === 2 ? 'error' : 'info'"
+            :type="detail.status === 2 || detail.status === 7 ? 'error' : 'info'"
             :closable="false"
             show-icon
           />
@@ -138,45 +139,38 @@
         <h4 class="section-title">活动详情</h4>
         <div class="rich-content" v-html="detail.content || '<p>无</p>'"></div>
         <div v-if="detail.status === 1" class="drawer-footer">
-          <el-button type="danger" plain @click="handleAudit(detail, 2)">审核不通过</el-button>
+          <el-button type="warning" plain @click="handleAudit(detail, 2)">驳回</el-button>
+          <el-button type="danger" plain @click="handleAudit(detail, 3)">审核不通过</el-button>
           <el-button type="success" @click="handleAudit(detail, 1)">审核通过</el-button>
         </div>
       </div>
     </el-drawer>
 
     <!-- 审核弹窗 -->
-    <el-dialog v-model="auditVisible" :title="auditForm.result === 1 ? '审核通过' : '审核不通过'" width="480px">
+    <el-dialog v-model="auditVisible" :title="auditTitle" width="480px">
       <el-form :model="auditForm" label-width="90px">
         <el-form-item label="活动名称">
           <span class="audit-target">{{ auditForm.title }}</span>
         </el-form-item>
         <el-form-item label="审核结果">
-          <el-tag :type="auditForm.result === 1 ? 'success' : 'danger'" effect="dark">
-            {{ auditForm.result === 1 ? '通过，活动进入报名中' : '不通过，退回负责人修改' }}
-          </el-tag>
+          <el-tag :type="auditTag.type" effect="dark">{{ auditTag.text }}</el-tag>
         </el-form-item>
-        <el-form-item label="审核意见" :required="auditForm.result === 2">
+        <el-form-item label="审核意见" :required="auditForm.result !== 1">
           <el-input
             v-model="auditForm.remark"
             type="textarea"
             :rows="3"
             maxlength="255"
             show-word-limit
-            :placeholder="auditForm.result === 1 ? '可填写备注（选填）' : '请写明不通过的原因，例如：活动内容与校规不符 / 场地未经批准 / 存在安全风险'"
+            :placeholder="auditPlaceholder"
           />
-          <div v-if="auditForm.result === 2" class="audit-hint">
-            该原因会显示在负责人的「我的活动」列表与编辑页，请写清楚便于其修改。
-          </div>
+          <div v-if="auditForm.result !== 1" class="audit-hint">{{ auditHint }}</div>
         </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="auditVisible = false">取消</el-button>
-        <el-button
-          :type="auditForm.result === 1 ? 'success' : 'danger'"
-          :loading="auditing"
-          @click="submitAudit"
-        >
-          确认{{ auditForm.result === 1 ? '通过' : '不通过' }}
+        <el-button :type="auditTag.type" :loading="auditing" @click="submitAudit">
+          确认{{ auditActionText }}
         </el-button>
       </template>
     </el-dialog>
@@ -184,7 +178,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Search, Refresh } from '@element-plus/icons-vue'
 import { pageActivities, auditActivity, getActivity } from '@/api/activity'
@@ -213,6 +207,44 @@ const auditForm = reactive({
   result: 1,
   remark: '',
 })
+
+// 三种审核结果的文案与配色：1 通过 / 2 驳回（可改后重提）/ 3 审核不通过（终态）
+const AUDIT_TEXT = {
+  1: {
+    action: '通过',
+    title: '审核通过',
+    tag: '活动将立即进入「报名中」，学生可以开始报名',
+    tagType: 'success',
+    placeholder: '可填写备注（选填）',
+    hint: '通过后活动对全体学生可见。',
+    done: '审核通过，活动已发布',
+  },
+  2: {
+    action: '驳回',
+    title: '驳回活动',
+    tag: '退回负责人修改，改完可以重新提交审核',
+    tagType: 'warning',
+    placeholder: '请写明需要修改的地方，例如：活动地点未明确 / 时间与教学安排冲突 / 请补充安全预案',
+    hint: '负责人会在「我的活动」列表与编辑页看到这条意见，修改后可重新提交。',
+    done: '已驳回，负责人可修改后重新提交',
+  },
+  3: {
+    action: '审核不通过',
+    title: '审核不通过',
+    tag: '不通过且不允许重新提交，该活动直接作废',
+    tagType: 'danger',
+    placeholder: '请写明不通过的原因，例如：活动内容违反校规 / 属于明令禁止的活动 / 存在严重安全风险',
+    hint: '这是终态：负责人既不能修改也不能重新提交，只能另建活动。请写清理由。',
+    done: '已标记为审核不通过',
+  },
+}
+
+const auditMeta = computed(() => AUDIT_TEXT[auditForm.result] || AUDIT_TEXT[1])
+const auditTitle = computed(() => auditMeta.value.title)
+const auditTag = computed(() => ({ type: auditMeta.value.tagType, text: auditMeta.value.tag }))
+const auditActionText = computed(() => auditMeta.value.action)
+const auditPlaceholder = computed(() => auditMeta.value.placeholder)
+const auditHint = computed(() => auditMeta.value.hint)
 
 function formatDate(v) {
   return v ? String(v).slice(0, 16) : '-'
@@ -260,14 +292,14 @@ function handleAudit(row, result) {
 }
 
 async function submitAudit() {
-  if (auditForm.result === 2 && !auditForm.remark.trim()) {
-    ElMessage.warning('驳回必须填写审核意见')
+  if (auditForm.result !== 1 && !auditForm.remark.trim()) {
+    ElMessage.warning(auditForm.result === 2 ? '驳回必须填写审核意见' : '审核不通过必须填写理由')
     return
   }
   auditing.value = true
   try {
     await auditActivity(auditForm.id, { result: auditForm.result, remark: auditForm.remark })
-    ElMessage.success(auditForm.result === 1 ? '审核通过，活动已发布' : '已驳回')
+    ElMessage.success(auditMeta.value.done)
     auditVisible.value = false
     detailVisible.value = false
     await loadData()
