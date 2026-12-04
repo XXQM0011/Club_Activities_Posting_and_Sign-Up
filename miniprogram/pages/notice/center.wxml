@@ -1,0 +1,81 @@
+<view class="page">
+  <!-- 分类 tab（带未读徽标） -->
+  <scroll-view class="tabs" scroll-x enable-flex>
+    <view
+      wx:for="{{tabs}}"
+      wx:key="code"
+      class="tab {{activeCategory === item.code ? 'tab-active' : ''}}"
+      data-code="{{item.code}}"
+      bindtap="onTabTap"
+    >
+      <text>{{item.text}}</text>
+      <text wx:if="{{item.unread > 0}}" class="tab-badge">{{item.unread > 99 ? '99+' : item.unread}}</text>
+    </view>
+  </scroll-view>
+
+  <!-- 工具条 -->
+  <view class="toolbar">
+    <view class="search-box">
+      <text class="search-icon">🔍</text>
+      <input
+        class="search-input"
+        value="{{keyword}}"
+        placeholder="搜索通知标题"
+        confirm-type="search"
+        bindinput="onKeywordInput"
+        bindconfirm="onSearch"
+      />
+      <text wx:if="{{keyword}}" class="clear-icon" bindtap="onClearKeyword">✕</text>
+    </view>
+    <view
+      class="filter-chip {{isRead === '' ? 'chip-active' : ''}}"
+      data-read="all"
+      bindtap="onReadFilterTap"
+    >全部</view>
+    <view
+      class="filter-chip {{isRead === 0 ? 'chip-active' : ''}}"
+      data-read="unread"
+      bindtap="onReadFilterTap"
+    >未读</view>
+  </view>
+
+  <!-- 批量已读 -->
+  <view wx:if="{{list.length > 0}}" class="action-row">
+    <text class="action-sum">共 {{total}} 条</text>
+    <text class="action-btn" bindtap="onReadAll">全部标为已读</text>
+  </view>
+
+  <!-- 通知列表 -->
+  <view class="list">
+    <view
+      wx:for="{{list}}"
+      wx:key="id"
+      class="notice-item {{item.isRead === 1 ? 'read' : ''}}"
+      data-index="{{index}}"
+      bindtap="onItemTap"
+    >
+      <view wx:if="{{item.isRead !== 1}}" class="unread-dot"></view>
+      <view class="item-icon" style="background: {{item.cateColor}}18; color: {{item.cateColor}}">{{item.cateIcon}}</view>
+      <view class="item-body">
+        <view class="item-head">
+          <text class="item-cate" style="color: {{item.cateColor}}; background: {{item.cateColor}}18">{{item.cateText}}</text>
+          <text class="item-title {{item.isRead === 1 ? 'title-read' : ''}}">{{item.title}}</text>
+        </view>
+        <text wx:if="{{item.content}}" class="item-content ellipsis-2">{{item.content}}</text>
+        <view class="item-foot">
+          <text class="time">{{item.timeText}}</text>
+          <text class="go-tag">去处理 ›</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{loading}}" class="load-more">加载中…</view>
+  <view wx:elif="{{!hasMore && list.length > 0}}" class="load-more">— 没有更多了 —</view>
+  <view wx:elif="{{list.length === 0}}" class="empty">
+    <text class="empty-icon">🔔</text>
+    <text>{{isRead === 0 ? '没有未读通知' : '暂无通知'}}</text>
+  </view>
+
+  <view class="footer-tip">公告类内容请到「公告」板块查看</view>
+</view>

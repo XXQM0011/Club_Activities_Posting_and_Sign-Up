@@ -16,6 +16,18 @@ export const myClubs = () => request.get('/club/mine')
 export const joinedClubs = (params) => request.get('/club/joined', { params })
 export const joinedClubCount = () => request.get('/club/joined/count')
 export const listClubMembers = (id, params) => request.get(`/club/${id}/members`, { params })
-export const joinClub = (id) => request.post(`/club/${id}/join`)
+// 提交入社申请（data 可带 applyRemark 申请理由，非必填）
+export const joinClub = (id, data) => request.post(`/club/${id}/join`, data || {})
 export const quitClub = (id) => request.post(`/club/${id}/quit`)
 export const removeClubMember = (id, userId) => request.delete(`/club/${id}/members/${userId}`)
+
+// ==================== 入社申请审核 ====================
+// 申请分页：clubId / status(0待审核 1已通过 2已拒绝) / current / size
+export const applyPage = (params) => request.get('/club/apply/page', { params })
+// 审核申请：{ result: 1通过 2拒绝, remark }
+export const auditApply = (applyId, data) => request.post(`/club/apply/${applyId}/audit`, data)
+// 某社团某状态的申请数
+export const clubApplyCount = (clubId, status = 0) =>
+  request.get(`/club/${clubId}/apply/count`, { params: { status } })
+// 当前用户对某社团的最近一条申请（无则 data 为 null）
+export const myClubApply = (clubId) => request.get(`/club/${clubId}/apply/my`)

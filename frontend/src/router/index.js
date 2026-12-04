@@ -51,6 +51,13 @@ const routes = [
         meta: { title: '公告通知' },
       },
       {
+        // 通知中心：全体角色可见（不设置 roles）
+        path: 'notices/center',
+        name: 'NoticeCenter',
+        component: () => import('@/views/notice/NoticeCenter.vue'),
+        meta: { title: '通知中心' },
+      },
+      {
         path: 'notices/:id',
         name: 'NoticeDetail',
         component: () => import('@/views/notice/NoticeDetail.vue'),

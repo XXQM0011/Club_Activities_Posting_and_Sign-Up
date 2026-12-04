@@ -19,6 +19,9 @@ import com.club.platform.common.PageResult;
 import com.club.platform.common.ResultCode;
 import com.club.platform.constant.ActivityStatus;
 import com.club.platform.constant.CheckinMode;
+import com.club.platform.constant.NoticeBizType;
+import com.club.platform.constant.NoticeCategory;
+import com.club.platform.constant.NoticeLinkType;
 import com.club.platform.constant.QrScanMode;
 import com.club.platform.constant.SignupStatus;
 import com.club.platform.dto.CheckinStartDTO;
@@ -82,6 +85,7 @@ public class CheckinService {
     private final ClubService clubService;
     private final ActivityService activityService;
     private final CacheService cacheService;
+    private final NotificationService notificationService;
 
     @Value("${club.signup.checkin-before-minutes:60}")
     private int checkinBeforeMinutes;
@@ -134,6 +138,23 @@ public class CheckinService {
 
         activityMapper.updateById(activity);
         log.info("发起签到 activityId={} mode={} duration={}min", activityId, mode, duration);
+
+        // 埋点：通知该活动已通过审核的报名学生（一次 selectList 取 userId，失败不影响签到）
+        try {
+            List<Long> userIds = signupMapper.selectList(new LambdaQueryWrapper<ActivitySignup>()
+                            .select(ActivitySignup::getUserId)
+                            .eq(ActivitySignup::getActivityId, activityId)
+                            .eq(ActivitySignup::getStatus, SignupStatus.APPROVED))
+                    .stream().map(ActivitySignup::getUserId).distinct().collect(Collectors.toList());
+            notificationService.pushUsers(userIds, NoticeCategory.ACTIVITY, NoticeBizType.CHECKIN_START,
+                    "签到已开始",
+                    "活动《" + activity.getTitle() + "》签到已开始，请在 "
+                            + activity.getCheckinEndTime().format(DTF) + " 前完成签到",
+                    NoticeLinkType.CHECKIN_START, activityId);
+        } catch (Exception e) {
+            log.warn("推送签到开始通知失败 activityId={}：{}", activityId, e.getMessage());
+        }
+
         return buildCodeVO(activity, true);
     }
 

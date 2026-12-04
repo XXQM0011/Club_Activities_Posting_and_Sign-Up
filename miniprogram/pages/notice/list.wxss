@@ -3,6 +3,72 @@
   background: #f5f7fa;
 }
 
+/* 通知中心入口 */
+.center-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 20rpx 24rpx 4rpx;
+  padding: 26rpx 24rpx;
+  background: linear-gradient(135deg, #409eff, #2a7fdd);
+  border-radius: 16rpx;
+  box-shadow: 0 6rpx 18rpx rgba(64, 158, 255, 0.28);
+}
+
+.entry-left {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  flex: 1;
+  min-width: 0;
+}
+
+.entry-icon {
+  font-size: 44rpx;
+}
+
+.entry-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.entry-title {
+  font-size: 29rpx;
+  font-weight: 600;
+  color: #fff;
+}
+
+.entry-sub {
+  font-size: 21rpx;
+  color: rgba(255, 255, 255, 0.82);
+  margin-top: 6rpx;
+}
+
+.entry-right {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+  flex-shrink: 0;
+}
+
+.entry-badge {
+  min-width: 34rpx;
+  height: 34rpx;
+  line-height: 34rpx;
+  padding: 0 10rpx;
+  text-align: center;
+  font-size: 20rpx;
+  color: #f56c6c;
+  background: #fff;
+  border-radius: 17rpx;
+}
+
+.entry-arrow {
+  font-size: 36rpx;
+  color: rgba(255, 255, 255, 0.9);
+}
+
 .filter-row {
   display: flex;
   gap: 16rpx;

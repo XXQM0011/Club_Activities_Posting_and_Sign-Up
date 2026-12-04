@@ -5,7 +5,10 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.club.platform.common.BusinessException;
 import com.club.platform.common.PageResult;
 import com.club.platform.common.ResultCode;
+import com.club.platform.constant.NoticeBizType;
+import com.club.platform.constant.NoticeCategory;
 import com.club.platform.constant.NoticeConst;
+import com.club.platform.constant.NoticeLinkType;
 import com.club.platform.constant.RoleCode;
 import com.club.platform.dto.NoticeQueryDTO;
 import com.club.platform.dto.NoticeSaveDTO;
@@ -42,6 +45,7 @@ public class NoticeService {
     private final ClubMapper clubMapper;
     private final ClubService clubService;
     private final CacheService cacheService;
+    private final NotificationService notificationService;
 
     /**
      * 新增/编辑公告
@@ -80,6 +84,8 @@ public class NoticeService {
         if (dto.getId() == null) {
             noticeMapper.insert(notice);
             log.info("公告新增 id={} title={}", notice.getId(), notice.getTitle());
+            // 新建即发布：给全部启用用户推送站内通知
+            pushSystemNotice(notice);
             return notice.getId();
         }
 
@@ -99,7 +105,34 @@ public class NoticeService {
         }
         noticeMapper.updateById(notice);
         log.info("公告更新 id={}", dto.getId());
+        // 从「非发布」变为「已发布」时推送（重复保存不重复推）
+        boolean justPublished = status == NoticeConst.STATUS_PUBLISHED
+                && !Objects.equals(exist.getStatus(), NoticeConst.STATUS_PUBLISHED);
+        if (justPublished) {
+            pushSystemNotice(notice);
+        }
         return dto.getId();
+    }
+
+    /**
+     * 系统公告发布后给全部启用用户推送站内通知
+     * <p>推送失败只记警告，绝不影响公告本身的发布。</p>
+     */
+    private void pushSystemNotice(Notice notice) {
+        if (notice == null || notice.getType() == null
+                || notice.getType() != NoticeConst.TYPE_SYSTEM
+                || notice.getStatus() == null
+                || notice.getStatus() != NoticeConst.STATUS_PUBLISHED) {
+            return;
+        }
+        try {
+            String summary = NotificationService.plainSummary(notice.getContent(), 120);
+            notificationService.pushAll(NoticeCategory.SCHOOL, NoticeBizType.SYSTEM_NOTICE,
+                    notice.getTitle(), summary,
+                    NoticeLinkType.NOTICE, notice.getId());
+        } catch (Exception e) {
+            log.warn("系统公告推送站内通知失败 id={}：{}", notice.getId(), e.getMessage());
+        }
     }
 
     /**

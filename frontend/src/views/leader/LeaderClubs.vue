@@ -159,57 +159,122 @@
       </template>
     </el-dialog>
 
-    <!-- 成员抽屉 -->
-    <el-drawer v-model="memberVisible" :title="`${currentClub?.name || ''} - 成员列表`" size="560px">
-      <el-table v-loading="memberLoading" :data="members" size="small">
-        <el-table-column label="成员" min-width="180">
-          <template #default="{ row }">
-            <div class="member-cell">
-              <el-avatar :size="30" :src="row.avatar">{{ (row.realName || 'U')[0] }}</el-avatar>
-              <div>
-                <div class="member-name">{{ row.realName || row.username }}</div>
-                <div class="member-sub">{{ row.studentNo || row.username }}</div>
-              </div>
-            </div>
+    <!-- 成员 / 入社申请抽屉 -->
+    <el-drawer v-model="memberVisible" :title="`${currentClub?.name || ''} - 成员与申请`" size="620px">
+      <el-tabs v-model="drawerTab" @tab-change="handleDrawerTabChange">
+        <!-- 成员管理（原有表格） -->
+        <el-tab-pane label="成员管理" name="members">
+          <el-table v-loading="memberLoading" :data="members" size="small">
+            <el-table-column label="成员" min-width="180">
+              <template #default="{ row }">
+                <div class="member-cell">
+                  <el-avatar :size="30" :src="row.avatar">{{ (row.realName || 'U')[0] }}</el-avatar>
+                  <div>
+                    <div class="member-name">{{ row.realName || row.username }}</div>
+                    <div class="member-sub">{{ row.studentNo || row.username }}</div>
+                  </div>
+                </div>
+              </template>
+            </el-table-column>
+            <el-table-column label="角色" width="100" align="center">
+              <template #default="{ row }">
+                <el-tag :type="row.role === 2 ? 'warning' : 'info'" size="small" effect="plain">
+                  {{ row.role === 2 ? '负责人' : '成员' }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column prop="college" label="学院" width="140" show-overflow-tooltip />
+            <el-table-column label="操作" width="80" align="center">
+              <template #default="{ row }">
+                <el-button
+                  v-if="row.role !== 2"
+                  link
+                  type="danger"
+                  size="small"
+                  @click="handleRemoveMember(row)"
+                >
+                  移除
+                </el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
+
+        <!-- 入社申请（待审核列表） -->
+        <el-tab-pane name="applies">
+          <template #label>
+            <span class="tab-with-badge">
+              入社申请
+              <el-badge v-if="pendingApplyCount > 0" :value="pendingApplyCount" :max="99" type="danger" />
+            </span>
           </template>
-        </el-table-column>
-        <el-table-column label="角色" width="100" align="center">
-          <template #default="{ row }">
-            <el-tag :type="row.role === 2 ? 'warning' : 'info'" size="small" effect="plain">
-              {{ row.role === 2 ? '负责人' : '成员' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="college" label="学院" width="140" show-overflow-tooltip />
-        <el-table-column label="操作" width="80" align="center">
-          <template #default="{ row }">
-            <el-button
-              v-if="row.role !== 2"
-              link
-              type="danger"
-              size="small"
-              @click="handleRemoveMember(row)"
-            >
-              移除
-            </el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+          <el-table v-loading="applyLoading" :data="applies" size="small" empty-text="暂无待审核的入社申请">
+            <el-table-column type="expand" width="34">
+              <template #default="{ row }">
+                <div class="apply-detail">
+                  <p v-if="row.applyRemark"><b>申请理由：</b>{{ row.applyRemark }}</p>
+                  <p v-else class="muted">未填写申请理由</p>
+                  <p v-if="row.auditRemark"><b>审核意见：</b>{{ row.auditRemark }}</p>
+                </div>
+              </template>
+            </el-table-column>
+            <el-table-column label="姓名" width="100">
+              <template #default="{ row }">{{ row.realName || row.username }}</template>
+            </el-table-column>
+            <el-table-column prop="studentNo" label="学号" width="120" />
+            <el-table-column prop="college" label="学院" min-width="130" show-overflow-tooltip />
+            <el-table-column prop="createTime" label="申请时间" width="160" />
+            <el-table-column label="状态" width="90" align="center">
+              <template #default="{ row }">
+                <el-tag :type="applyStatusType(row.status)" size="small" effect="plain">
+                  {{ row.statusText || applyStatusText(row.status) }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="120" align="center">
+              <template #default="{ row }">
+                <template v-if="row.status === 0">
+                  <el-button link type="success" size="small" @click="handleAudit(row, 1)">通过</el-button>
+                  <el-button link type="danger" size="small" @click="handleAudit(row, 2)">拒绝</el-button>
+                </template>
+                <span v-else class="done-text">已处理</span>
+              </template>
+            </el-table-column>
+          </el-table>
+          <div class="drawer-pagination">
+            <el-pagination
+              v-model:current-page="applyQuery.current"
+              v-model:page-size="applyQuery.size"
+              :page-sizes="[10, 20, 50]"
+              :total="applyTotal"
+              layout="total, prev, pager, next"
+              small
+              background
+              @size-change="loadApplies"
+              @current-change="loadApplies"
+            />
+          </div>
+        </el-tab-pane>
+      </el-tabs>
     </el-drawer>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Search, Refresh } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
 import {
   pageClubs, getClub, updateClub,
   listClubCategories, listClubMembers, removeClubMember,
+  applyPage, auditApply, clubApplyCount,
 } from '@/api/club'
 import { uploadFile } from '@/api/stat'
 
+const route = useRoute()
+const router = useRouter()
 const userStore = useUserStore()
 const isAdmin = computed(() => userStore.isAdmin)
 
@@ -224,6 +289,19 @@ const memberVisible = ref(false)
 const members = ref([])
 const currentClub = ref(null)
 const formRef = ref()
+
+// ==================== 入社申请 ====================
+const drawerTab = ref('members')
+const applies = ref([])
+const applyTotal = ref(0)
+const applyLoading = ref(false)
+const pendingApplyCount = ref(0)
+
+const applyQuery = reactive({
+  status: 0,
+  current: 1,
+  size: 10,
+})
 
 const query = reactive({
   keyword: '',
@@ -314,15 +392,111 @@ async function handleSave() {
   }
 }
 
-async function openMembers(row) {
+// 打开抽屉：默认展示成员管理
+async function openMembers(row, tab = 'members') {
   currentClub.value = row
+  drawerTab.value = tab
   memberVisible.value = true
+  await Promise.all([loadMembers(), loadPendingCount(), tab === 'applies' ? loadApplies() : Promise.resolve()])
+}
+
+async function loadMembers() {
+  if (!currentClub.value) return
   memberLoading.value = true
   try {
-    const res = await listClubMembers(row.id)
+    const res = await listClubMembers(currentClub.value.id)
     members.value = res.data || []
   } finally {
     memberLoading.value = false
+  }
+}
+
+// 待审核申请数（tab 徽标）
+async function loadPendingCount() {
+  if (!currentClub.value) return
+  try {
+    const res = await clubApplyCount(currentClub.value.id, 0)
+    pendingApplyCount.value = Number(res.data || 0)
+  } catch {
+    pendingApplyCount.value = 0
+  }
+}
+
+// 入社申请列表
+async function loadApplies() {
+  if (!currentClub.value) return
+  applyLoading.value = true
+  try {
+    const res = await applyPage({
+      clubId: currentClub.value.id,
+      status: applyQuery.status,
+      current: applyQuery.current,
+      size: applyQuery.size,
+    })
+    applies.value = res.data?.records || []
+    applyTotal.value = res.data?.total || 0
+  } catch {
+    applies.value = []
+    applyTotal.value = 0
+  } finally {
+    applyLoading.value = false
+  }
+}
+
+function handleDrawerTabChange(name) {
+  if (name === 'applies') {
+    applyQuery.current = 1
+    loadApplies()
+    loadPendingCount()
+  }
+}
+
+function applyStatusText(status) {
+  return { 0: '待审核', 1: '已通过', 2: '已拒绝' }[status] || '未知'
+}
+
+function applyStatusType(status) {
+  return { 0: 'warning', 1: 'success', 2: 'danger' }[status] || 'info'
+}
+
+// 审核：通过直接确认，拒绝必须填写原因
+async function handleAudit(row, result) {
+  let remark = ''
+  if (result === 2) {
+    try {
+      const { value } = await ElMessageBox.prompt(
+        `请填写拒绝「${row.realName || row.username}」的入社申请的原因`,
+        '拒绝申请',
+        {
+          confirmButtonText: '确定拒绝',
+          cancelButtonText: '取消',
+          inputType: 'textarea',
+          inputPlaceholder: '拒绝原因（必填）',
+          inputValidator: (v) => (v && v.trim() ? true : '拒绝时必须填写原因'),
+        },
+      )
+      remark = (value || '').trim()
+      if (!remark) return
+    } catch {
+      // 用户取消
+      return
+    }
+  } else {
+    const ok = await ElMessageBox.confirm(
+      `确定通过「${row.realName || row.username}」的入社申请吗？`,
+      '通过申请',
+      { type: 'warning' },
+    ).catch(() => false)
+    if (!ok) return
+  }
+
+  try {
+    await auditApply(row.id, { result, remark })
+    ElMessage.success(result === 1 ? '已通过' : '已拒绝')
+    await Promise.all([loadApplies(), loadPendingCount(), loadMembers()])
+    await loadData()
+  } catch {
+    // 错误提示已由 axios 拦截器统一处理
   }
 }
 
@@ -332,13 +506,40 @@ async function handleRemoveMember(row) {
   })
   await removeClubMember(currentClub.value.id, row.userId)
   ElMessage.success('已移除')
-  await openMembers(currentClub.value)
+  await loadMembers()
 }
+
+// 通知跳转：/leader/clubs?applyClubId={clubId} 自动打开抽屉并切到入社申请 tab
+async function handleApplyJump() {
+  const applyClubId = route.query.applyClubId
+  if (!applyClubId) return
+  let row = list.value.find((c) => String(c.id) === String(applyClubId))
+  if (!row) {
+    // 不在当前页时单独拉一次社团详情兜底
+    try {
+      const res = await getClub(applyClubId)
+      row = res.data
+    } catch {
+      return
+    }
+  }
+  if (!row) return
+  // 清理 URL 参数，避免刷新重复打开
+  router.replace({ path: '/leader/clubs' })
+  await openMembers(row, 'applies')
+}
+
+// 抽屉之外的快捷入口：其他页面跳转带参数时也能响应
+watch(
+  () => route.query.applyClubId,
+  () => handleApplyJump(),
+)
 
 onMounted(async () => {
   const catRes = await listClubCategories().catch(() => ({ data: [] }))
   categories.value = catRes.data || []
-  loadData()
+  await loadData()
+  handleApplyJump()
 })
 </script>
 
@@ -455,5 +656,42 @@ onMounted(async () => {
 .member-sub {
   font-size: 12px;
   color: #909399;
+}
+
+/* 入社申请 tab */
+.tab-with-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tab-with-badge :deep(.el-badge__content) {
+  transform: scale(0.85);
+}
+
+.done-text {
+  font-size: 12px;
+  color: #c0c4cc;
+}
+
+.apply-detail {
+  padding: 4px 12px 10px 46px;
+  font-size: 13px;
+  color: #606266;
+  line-height: 1.8;
+}
+
+.apply-detail p {
+  margin: 2px 0;
+}
+
+.apply-detail .muted {
+  color: #a8abb2;
+}
+
+.drawer-pagination {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
 }
 </style>

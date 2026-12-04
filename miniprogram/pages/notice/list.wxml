@@ -1,4 +1,19 @@
 <view class="page">
+  <!-- 通知中心入口 -->
+  <view class="center-entry" bindtap="goCenter">
+    <view class="entry-left">
+      <text class="entry-icon">🔔</text>
+      <view class="entry-text">
+        <text class="entry-title">通知中心</text>
+        <text class="entry-sub">报名审核、入社申请、签到提醒等你个人的通知</text>
+      </view>
+    </view>
+    <view class="entry-right">
+      <text wx:if="{{unreadTotal > 0}}" class="entry-badge">{{unreadTotal > 99 ? '99+' : unreadTotal}}</text>
+      <text class="entry-arrow">›</text>
+    </view>
+  </view>
+
   <view class="filter-row">
     <view class="chip {{!type ? 'chip-active' : ''}}" data-type="" bindtap="onTypeTap">全部</view>
     <view class="chip {{type === 1 ? 'chip-active' : ''}}" data-type="1" bindtap="onTypeTap">系统公告</view>

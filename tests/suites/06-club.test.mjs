@@ -6,8 +6,12 @@
 //   - 入社 / 退社 / 移除成员用临时社团 + 随机注册学生，保证可重复运行。
 //
 // 已知偏差（代码里 new BusinessException(msg) 走的是 ResultCode.ERROR = 500）：
-//   分类重名、社团重名、重复入社、负责人退社、移除负责人 → 都是 code=500 而不是 400/409。
+//   分类重名、社团重名、负责人退社、移除负责人 → 都是 code=500 而不是 400/409。
 //   这里按实际行为断言，并在用例标题里标注 T-01。
+//
+// 入社语义（本轮变更）：POST /api/club/{id}/join 不再直接写成员表，而是提交
+// club_apply 申请（status=0），需负责人/管理员审核通过后才成为成员。因此凡是要
+// 「先成为成员」的用例，都走 join → 管理员审核通过 两步，见 applyAndApprove()。
 import { describe, it, ok, eq, notNull, includes, isArray } from '../lib/harness.mjs';
 import { Api, CODE, ACCOUNT } from '../lib/api.mjs';
 import { registerStudent, uniqueName } from '../lib/fixture.mjs';
@@ -33,6 +37,23 @@ async function ctx() {
     ]);
   }
   return { admin, leader1, leader2 };
+}
+
+/**
+ * 学生申请入社并由管理员审核通过，使其真正成为成员。
+ * join 现在只写 club_apply（status=0），必须走审核才落 club_member。
+ */
+async function applyAndApprove(adminApi, clubId, stuApi) {
+  const r = await stuApi.raw('POST', `/api/club/${clubId}/join`);
+  // 已经提交过（待审核）也算正常，直接去审核即可
+  if (r.body?.code !== 200 && r.body?.message !== '你已提交过申请，请等待负责人审核') {
+    throw new Error(`提交入社申请失败：code=${r.body?.code} message=${r.body?.message}`);
+  }
+  const page = await adminApi.data('GET', `/api/club/apply/page?clubId=${clubId}&status=0`);
+  const apply = page.records.find((r) => Number(r.userId) === Number(stuApi.userId));
+  notNull(apply, '负责人/管理员应能在待审核列表看到该学生的申请');
+  await adminApi.data('POST', `/api/club/apply/${apply.id}/audit`, { body: { result: 1 } });
+  return apply;
 }
 
 /** 造一个临时社团，返回 id；用例结束时由调用方删除 */
@@ -216,7 +237,10 @@ describe('TC-CLB 社团管理', () => {
     const id = await makeClub(admin, { categoryId: 4, presidentId: 9 });
     const before = await admin.data('GET', `/api/club/${id}`);
     const stu = await registerStudent(BASE, 'clb');
-    await stu.data('POST', `/api/club/${id}/join`);
+    // join 只提交申请，审核通过后才算成员
+    const applied = await admin.data('GET', `/api/club/${id}`);
+    eq(Number(applied.memberCount), Number(before.memberCount), '仅提交申请不应改变成员数');
+    await applyAndApprove(admin, id, stu);
     const after = await admin.data('GET', `/api/club/${id}`);
     eq(Number(after.memberCount), Number(before.memberCount) + 1, '成员数应 +1');
     const members = await admin.data('GET', `/api/club/${id}/members`);
@@ -227,14 +251,22 @@ describe('TC-CLB 社团管理', () => {
     await admin.data('DELETE', `/api/club/${id}`);
   });
 
-  it('TC-CLB-16', '重复加入同一社团返回 500（T-01）', async () => {
+  it('TC-CLB-16', '重复加入同一社团返回 400', async () => {
     const { admin } = await ctx();
     const id = await makeClub(admin, { categoryId: 4, presidentId: 9 });
     const stu = await registerStudent(BASE, 'clb');
     await stu.data('POST', `/api/club/${id}/join`);
-    const e = await stu.err('POST', `/api/club/${id}/join`);
-    eq(e.code, CODE.ERROR, 'T-01：业务异常统一走 500');
-    eq(e.message, '你已经是该社团成员');
+
+    // 申请还在待审核：再点一次申请
+    const pending = await stu.err('POST', `/api/club/${id}/join`);
+    eq(pending.code, CODE.BAD_REQUEST);
+    eq(pending.message, '你已提交过申请，请等待负责人审核');
+
+    // 审核通过成为成员后：再申请
+    await applyAndApprove(admin, id, stu);
+    const member = await stu.err('POST', `/api/club/${id}/join`);
+    eq(member.code, CODE.BAD_REQUEST);
+    eq(member.message, '你已经是该社团成员');
     await admin.data('DELETE', `/api/club/${id}`);
   });
 
@@ -242,7 +274,7 @@ describe('TC-CLB 社团管理', () => {
     const { admin } = await ctx();
     const id = await makeClub(admin, { categoryId: 4, presidentId: 9 });
     const stu = await registerStudent(BASE, 'clb');
-    await stu.data('POST', `/api/club/${id}/join`);
+    await applyAndApprove(admin, id, stu);
     const mid = await admin.data('GET', `/api/club/${id}`);
     await stu.data('POST', `/api/club/${id}/quit`);
     const after = await admin.data('GET', `/api/club/${id}`);
@@ -272,7 +304,7 @@ describe('TC-CLB 社团管理', () => {
     const { admin, leader1 } = await ctx();
     const id = await makeClub(admin, { categoryId: 4, presidentId: 2 });
     const stu = await registerStudent(BASE, 'clb');
-    await stu.data('POST', `/api/club/${id}/join`);
+    await applyAndApprove(admin, id, stu);
     await leader1.data('DELETE', `/api/club/${id}/members/${stu.userId}`);
     const members = await admin.data('GET', `/api/club/${id}/members`);
     eq(
@@ -287,7 +319,7 @@ describe('TC-CLB 社团管理', () => {
     const { admin, leader2 } = await ctx();
     const id = await makeClub(admin, { categoryId: 4, presidentId: 2 }); // leader1 的社团
     const stu = await registerStudent(BASE, 'clb');
-    await stu.data('POST', `/api/club/${id}/join`);
+    await applyAndApprove(admin, id, stu);
     const e = await leader2.err('DELETE', `/api/club/${id}/members/${stu.userId}`);
     eq(e.code, CODE.NOT_CLUB_LEADER);
     await admin.data('DELETE', `/api/club/${id}`);

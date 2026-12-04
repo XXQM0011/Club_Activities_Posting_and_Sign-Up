@@ -226,7 +226,12 @@ async function handleSave() {
       isTop: form.isTopBool ? 1 : 0,
       status: form.status,
     })
-    ElMessage.success('已保存')
+    // 系统公告发布时后端会群发校级通知，这里给用户一个明确提示
+    if (form.type === 1 && form.status === 1) {
+      ElMessage.success('已保存，已同步推送为校级通知')
+    } else {
+      ElMessage.success('已保存')
+    }
     dialogVisible.value = false
     await loadData()
   } finally {

@@ -4,6 +4,9 @@ import com.club.platform.common.PageResult;
 import com.club.platform.common.Result;
 import com.club.platform.constant.RoleCode;
 import com.club.platform.dto.CategorySaveDTO;
+import com.club.platform.dto.ClubApplyAuditDTO;
+import com.club.platform.dto.ClubApplyQueryDTO;
+import com.club.platform.dto.ClubApplySaveDTO;
 import com.club.platform.dto.ClubQueryDTO;
 import com.club.platform.dto.ClubSaveDTO;
 import com.club.platform.entity.ClubCategory;
@@ -11,6 +14,7 @@ import com.club.platform.security.UserContext;
 import com.club.platform.security.annotation.OperationLog;
 import com.club.platform.security.annotation.RequireRole;
 import com.club.platform.service.ClubService;
+import com.club.platform.vo.ClubApplyVO;
 import com.club.platform.vo.ClubMemberVO;
 import com.club.platform.vo.ClubVO;
 import com.club.platform.vo.MyClubVO;
@@ -158,13 +162,56 @@ public class ClubController {
     }
 
     /**
-     * 申请加入社团
+     * 申请加入社团（提交入社申请，等待负责人审核）
+     * <p>保留原路径不变：前端与小程序调用方式无需改动，仅语义由「直接加入」改为「提交申请」。</p>
      */
     @PostMapping("/{id}/join")
-    @OperationLog(module = "社团管理", value = "加入社团")
-    public Result<Void> join(@PathVariable Long id) {
-        clubService.joinClub(id);
-        return Result.success("已加入社团", null);
+    @OperationLog(module = "社团管理", value = "申请加入社团")
+    public Result<Void> join(@PathVariable Long id,
+                             @RequestBody(required = false) ClubApplySaveDTO dto) {
+        clubService.joinClub(id, dto == null ? null : dto.getApplyRemark());
+        return Result.success("申请已提交，等待社团负责人审核", null);
+    }
+
+    // ==================== 入社申请 ====================
+
+    /**
+     * 入社申请分页（负责人看自己社团，管理员看全部）
+     */
+    @GetMapping("/apply/page")
+    @RequireRole({RoleCode.LEADER, RoleCode.ADMIN})
+    public Result<PageResult<ClubApplyVO>> applyPage(ClubApplyQueryDTO query) {
+        return Result.success(clubService.pageApplies(query));
+    }
+
+    /**
+     * 审核入社申请
+     */
+    @PostMapping("/apply/{applyId}/audit")
+    @RequireRole({RoleCode.LEADER, RoleCode.ADMIN})
+    @OperationLog(module = "社团管理", value = "审核入社申请")
+    public Result<Void> auditApply(@PathVariable Long applyId,
+                                   @RequestBody @Valid ClubApplyAuditDTO dto) {
+        clubService.auditApply(applyId, dto);
+        return Result.success(dto.getResult() != null && dto.getResult() == 1 ? "已通过" : "已拒绝", null);
+    }
+
+    /**
+     * 某社团某状态的入社申请数量（负责人/管理员）
+     */
+    @GetMapping("/{clubId}/apply/count")
+    @RequireRole({RoleCode.LEADER, RoleCode.ADMIN})
+    public Result<Long> applyCount(@PathVariable Long clubId,
+                                   @RequestParam(required = false) Integer status) {
+        return Result.success(clubService.countApply(clubId, status));
+    }
+
+    /**
+     * 当前用户在某社团的入社申请记录（无则 data 为 null）
+     */
+    @GetMapping("/{clubId}/apply/my")
+    public Result<ClubApplyVO> myApply(@PathVariable Long clubId) {
+        return Result.success(clubService.myApply(clubId));
     }
 
     /**

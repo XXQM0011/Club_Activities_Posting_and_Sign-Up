@@ -1,4 +1,4 @@
-const { signupApi, checkinApi, commentApi } = require('../../utils/request')
+const { signupApi, checkinApi, commentApi, notificationApi } = require('../../utils/request')
 const util = require('../../utils/util')
 const app = getApp()
 
@@ -8,6 +8,7 @@ Page({
     stats: { signupCount: 0, checkinCount: 0, commentCount: 0 },
     recentSignups: [],
     loading: true,
+    noticeUnread: 0,
   },
 
   onShow() {
@@ -15,13 +16,28 @@ Page({
     this.setData({ userInfo })
     if (userInfo) {
       this.loadStats()
+      this.loadNoticeUnread()
     } else {
-      this.setData({ loading: false })
+      this.setData({ loading: false, noticeUnread: 0 })
     }
   },
 
   onPullDownRefresh() {
-    this.loadStats().then(() => wx.stopPullDownRefresh())
+    Promise.all([this.loadStats(), this.loadNoticeUnread()]).then(() => wx.stopPullDownRefresh())
+  },
+
+  async loadNoticeUnread() {
+    try {
+      const res = await notificationApi.unreadCount()
+      this.setData({ noticeUnread: res.total || 0 })
+    } catch (e) {
+      // ignore
+    }
+  },
+
+  goNoticeCenter() {
+    if (!app.requireLogin()) return
+    wx.navigateTo({ url: '/pages/notice/center' })
   },
 
   async loadStats() {

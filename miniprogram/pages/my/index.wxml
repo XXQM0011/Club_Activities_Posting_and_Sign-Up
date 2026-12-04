@@ -40,6 +40,12 @@
 
   <!-- 功能菜单 -->
   <view class="menu-card">
+    <view class="menu-item" bindtap="goNoticeCenter">
+      <text class="menu-icon">🔔</text>
+      <text class="menu-text">通知中心</text>
+      <text wx:if="{{noticeUnread > 0}}" class="menu-badge">{{noticeUnread > 99 ? '99+' : noticeUnread}}</text>
+      <text class="menu-arrow">›</text>
+    </view>
     <view class="menu-item" bindtap="goSignups">
       <text class="menu-icon">📋</text>
       <text class="menu-text">我的报名</text>

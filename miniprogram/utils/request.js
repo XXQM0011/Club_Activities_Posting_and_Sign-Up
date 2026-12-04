@@ -101,8 +101,11 @@ const clubApi = {
   detail: (id) => request({ url: `/club/${id}` }),
   categories: () => request({ url: '/club/category/list' }),
   members: (id) => request({ url: `/club/${id}/members` }),
-  join: (id) => request({ url: `/club/${id}/join`, method: 'POST' }),
+  /** 提交入社申请（负责人审核通过后才算成员） */
+  join: (id, data) => request({ url: `/club/${id}/join`, method: 'POST', data }),
   quit: (id) => request({ url: `/club/${id}/quit`, method: 'POST' }),
+  /** 当前用户对该社团最近一次申请，用于决定按钮文案 */
+  myApply: (id) => request({ url: `/club/${id}/apply/my` }),
 }
 
 // ==================== 报名 ====================
@@ -187,6 +190,21 @@ const noticeApi = {
   detail: (id) => request({ url: `/notice/${id}` }),
 }
 
+// ==================== 通知中心 ====================
+// 与「公告」不同：通知是发给具体某个人的，带已读状态与跳转目标
+const notificationApi = {
+  /** 分页：category 1校级 2社团 3活动 4管理；isRead 0未读 1已读 */
+  page: (params) => request({ url: '/notification/page', data: params }),
+  /** 各分类未读数：{ total, school, club, activity, manage } */
+  unreadCount: () => request({ url: '/notification/unread-count' }),
+  /** 首页弹窗用：最近未读通知 */
+  latestUnread: (limit = 5) => request({ url: '/notification/latest-unread', data: { limit } }),
+  /** 分类元信息（名称、可见角色） */
+  categories: () => request({ url: '/notification/categories' }),
+  read: (id) => request({ url: `/notification/${id}/read`, method: 'POST' }),
+  readAll: (category) => request({ url: '/notification/read-all', method: 'POST', data: { category } }),
+}
+
 // ==================== 文件 ====================
 const fileApi = {
   /**
@@ -224,6 +242,7 @@ module.exports = {
   checkinApi,
   commentApi,
   noticeApi,
+  notificationApi,
   fileApi,
   clearAuth,
 }

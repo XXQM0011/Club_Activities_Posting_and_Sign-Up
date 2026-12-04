@@ -1,5 +1,6 @@
-const { noticeApi } = require('../../utils/request')
+const { noticeApi, notificationApi } = require('../../utils/request')
 const util = require('../../utils/util')
+const app = getApp()
 
 Page({
   data: {
@@ -10,14 +11,37 @@ Page({
     hasMore: true,
     loading: false,
     type: null,
+    unreadTotal: 0,
   },
 
   onLoad() {
     this.loadList(true)
   },
 
+  onShow() {
+    this.loadUnread()
+  },
+
   onPullDownRefresh() {
-    this.loadList(true).then(() => wx.stopPullDownRefresh())
+    Promise.all([this.loadList(true), this.loadUnread()]).then(() => wx.stopPullDownRefresh())
+  },
+
+  async loadUnread() {
+    if (!app.isLogin()) {
+      this.setData({ unreadTotal: 0 })
+      return
+    }
+    try {
+      const res = await notificationApi.unreadCount()
+      this.setData({ unreadTotal: res.total || 0 })
+    } catch (e) {
+      // ignore
+    }
+  },
+
+  goCenter() {
+    if (!app.requireLogin()) return
+    wx.navigateTo({ url: '/pages/notice/center' })
   },
 
   onReachBottom() {

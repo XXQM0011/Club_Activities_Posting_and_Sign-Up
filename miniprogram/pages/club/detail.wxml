@@ -20,9 +20,14 @@
     <view class="intro">{{club.intro || '暂无简介'}}</view>
     <view class="join-actions">
       <view
-        class="btn {{isMember ? 'btn-outline' : 'btn-primary'}}"
+        class="btn {{isMember ? 'btn-outline' : (applyStatus === 0 ? 'btn-disabled' : 'btn-primary')}}"
         bindtap="handleJoin"
-      >{{isMember ? '退出社团' : '加入社团'}}</view>
+      >{{isMember ? '退出社团' : (applyStatus === 0 ? '审核中' : (applyStatus === 2 ? '重新申请' : '申请加入'))}}</view>
+      <view wx:if="{{!isMember && applyStatus === 0}}" class="apply-tip">已提交申请，请等待社团负责人审核</view>
+      <view wx:if="{{!isMember && applyStatus === 2}}" class="apply-tip reject">
+        上次申请未通过{{myApply.auditRemark ? '：' + myApply.auditRemark : ''}}
+      </view>
+      <view wx:if="{{!isMember && applyStatus === 1}}" class="apply-tip">申请已通过，正在同步成员信息…</view>
     </view>
   </view>
 

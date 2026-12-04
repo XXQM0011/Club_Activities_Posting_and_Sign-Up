@@ -111,4 +111,43 @@
     <view wx:if="{{loading}}" class="load-more">加载中…</view>
     <view wx:elif="{{list.length > 0 && !hasMore}}" class="load-more">— 已经到底了 —</view>
   </view>
+
+  <!-- 通知提醒弹窗：登录用户每天首次进入首页时弹出 -->
+  <view wx:if="{{popupVisible}}" class="popup-mask" bindtap="closePopup">
+    <view class="popup" catchtap="stopProp">
+      <view class="popup-head">
+        <text class="popup-icon">🔔</text>
+        <view class="popup-head-text">
+          <text class="popup-title">你有 {{popupTotal}} 条新通知</text>
+          <text class="popup-sub">点击可直达对应页面处理</text>
+        </view>
+      </view>
+
+      <scroll-view class="popup-list" scroll-y>
+        <view
+          wx:for="{{popupList}}"
+          wx:key="id"
+          class="popup-item"
+          data-index="{{index}}"
+          bindtap="onPopupItemTap"
+        >
+          <view class="popup-item-icon" style="background: {{item.cateColor}}18; color: {{item.cateColor}}">{{item.cateIcon}}</view>
+          <view class="popup-item-body">
+            <view class="popup-item-head">
+              <text class="popup-cate" style="color: {{item.cateColor}}; background: {{item.cateColor}}18">{{item.cateText}}</text>
+              <text class="popup-item-title ellipsis">{{item.title}}</text>
+            </view>
+            <text wx:if="{{item.content}}" class="popup-item-content ellipsis">{{item.content}}</text>
+            <text class="popup-item-time">{{item.timeText}}</text>
+          </view>
+          <text class="popup-go">›</text>
+        </view>
+      </scroll-view>
+
+      <view class="popup-foot">
+        <view class="popup-btn ghost" bindtap="closePopup">知道了</view>
+        <view class="popup-btn primary" bindtap="goNoticeCenter">查看全部</view>
+      </view>
+    </view>
+  </view>
 </view>

@@ -13,7 +13,7 @@
 ![Redis](https://img.shields.io/badge/Redis-5.0%20(optional)-DC382D?logo=redis&logoColor=white)
 ![WeChat](https://img.shields.io/badge/MiniProgram-native-07C160?logo=wechat&logoColor=white)
 
-**92** 个 REST 接口 · **16** 张表 · **33** 个 Web 页面 · **13** 个小程序页面 · **309** 条自动化用例
+**102** 个 REST 接口 · **18** 张表 · **34** 个 Web 页面 · **14** 个小程序页面 · **309** 条自动化用例
 
 </div>
 
@@ -63,14 +63,16 @@
 | 账号 | 登录 · 改密 · 改资料 | 登录 · 改密 · 改资料 | 注册 · 登录 · 改密 · 改资料 |
 | 用户管理 | 列表 · 禁用 · 重置密码 · 分配角色 | — | — |
 | 角色权限 | 角色列表 · 权限树配置 | — | — |
-| 社团 | 增删改 · 指定负责人 · 停用 | 查看并编辑本社团 | 浏览 · 加入 / 退出 · 我的社团 |
+| 社团 | 增删改 · 指定负责人 · 停用 | 查看并编辑本社团 · 审核入社申请 | 浏览 · 申请加入 / 退出 · 我的社团 |
 | 活动 | 全平台查询 · 删除 | 创建 · 编辑 · 提交审核 · 删除 | 浏览 · 检索 · 详情 |
 | 活动审核 | 通过 / 驳回（可改后重提）/ 审核不通过（终态） | 查看驳回原因或不通过理由 | — |
 | 报名 | — | 名单 · 审核 · 导出 Excel | 报名 · 取消 · 候补 |
 | 签到 | — | 签到管理 → 发起签到（三种方式 + 自定时长）· 中途结束 · 签到率 · 人工补签 | 一键签到 / 输入签到码 / 扫码或上传二维码图片 |
 | 评价 | 删除违规评价 | 回复评价 | 发表评价（1–5 星，匿名可选） |
 | 分类 | 活动分类 · 社团类型 | — | — |
-| 公告 | 发布系统公告 | 发布社团通知 | 浏览 |
+| 公告 | 发布系统公告（同时推送站内通知） | 发布社团通知 | 浏览 |
+| 通知 | 通知中心（四分类）· 管理通知 · 公告管理已独立为「通知公告」模块 | 通知中心 · 审核入社申请 · 报名与活动审核提醒 | 通知中心 · 入社结果 · 报名结果 · 签到提醒 |
+| 提醒 | 顶栏铃铛未读角标 + 登录后首页弹窗汇总未读，可关闭或一键跳转通知中心 | 同左 | 同左 |
 | 统计 | 平台总览 · 趋势 · 分类占比 · 社团排行 | 与管理员同一套看板（当前未按社团过滤） | — |
 | 日志 | 操作日志查询 | — | — |
 
@@ -114,7 +116,7 @@
         │  HTTP + JSON（Authorization: Bearer <JWT>）
         ▼
 ┌─────────────────────────────────────────────────┐
-│  Controller  RESTful 控制器（92 个接口）        │
+│  Controller  RESTful 控制器（102 个接口）        │
 │  ├─ @RequireRole / @RequirePermission  权限注解 │
 │  └─ @OperationLog  操作日志切面                 │
 ├─────────────────────────────────────────────────┤
@@ -125,7 +127,7 @@
         │                          │
         ▼                          ▼
      MySQL 8.0                 Redis 5.0（可选）
-   16 张表 / 事务              缓存 + 浏览量累加
+   18 张表 / 事务              缓存 + 浏览量累加
 ```
 
 **横切关注点**：`AuthInterceptor` 统一解析 JWT 并写入 `UserContext`；`GlobalExceptionHandler` 把业务异常翻译成统一响应体；`JacksonConfig` 统一 `LocalDateTime` 序列化格式。
@@ -150,6 +152,19 @@
       ↓ 到达结束时间
     已结束 ──→ 学生评价 ──→ 负责人 / 管理员查看统计
 ```
+
+每一步状态变化都会向相关角色投递一条站内通知，点开即可直达处理页：
+
+| 业务事件 | 接收人 | 分类 | 点开后去哪 |
+| :--- | :--- | :---: | :--- |
+| 负责人提交活动 | 全部管理员 | 管理 | 活动审核页 |
+| 管理员审核活动 | 该活动负责人 | 管理 | 我的活动（看通过 / 驳回原因） |
+| 学生申请入社 | 该社团负责人 | 社团 | 我负责的社团 → 入社申请页签 |
+| 负责人审核入社 | 申请学生 | 社团 | 我的社团 |
+| 学生报名（需审核） | 该活动负责人 | 活动 | 报名名单页 |
+| 负责人审核报名 | 报名学生 | 活动 | 我的报名 |
+| 负责人发起签到 | 已通过报名的学生 | 活动 | 活动详情（签到入口） |
+| 管理员发布系统公告 | 全部启用用户 | 校级 | 公告详情 |
 
 ### 状态机
 
@@ -265,13 +280,22 @@ Redis 在这里承担三类工作，**都不参与正确性判定**：
 
 批量删除接口逐条校验而非整批回滚：部分成功时返回 `{ deletedCount, skipped: [{ id, title, reason }] }`，把「为什么这条没删掉」明确告诉前端。
 
+### 7. 站内通知：业务代码只管发，投递失败不许拖垮主流程
+
+通知是「一条业务事件 → 若干接收人 × 一条消息」的映射。实现上只做两件事：业务方法在关键节点调 `notificationService.push / pushAll / pushAdmins / pushClubLeader`，剩下的交给 `NotificationService`。
+
+- **四类分桶**：`category` 取 1 校级 / 2 社团 / 3 活动 / 4 管理。分类权限写在 `NoticeCategory.roles()` 一处 —— 分类 4（管理通知）只允许 `ADMIN` / `LEADER` 可见，`page` 与 `readAll` 入口都会先校验，学生直接传 `category=4` 会拿到 `403`，而不是拉回一堆不该看的通知。
+- **通知不能反噬业务**：`push` 内部 `try/catch` 吞掉异常并只 `log.warn`，通知写失败绝不让报名 / 审核 / 签到这些主事务回滚。也**没有**为了隔离而给 `push` 开 `REQUIRES_NEW` —— 那会挂起外层事务并额外占用一条连接，压测下 20~40 并发就能打满连接池，与「不影响主业务」的目标正好相反。
+- **点击即处理**：每条通知带 `linkType` + `linkId`，前端 `utils/noticeLink.js` 把 9 种 `linkType` 翻译成路由 —— 负责人点「新的入社申请」直接打开该社团抽屉的「入社申请」页签，管理员点「活动提交审核」直达审核页，学生点「发起签到」直达活动详情。渲染前先调 `POST /api/notification/{id}/read` 标记已读。
+- **未读数与弹窗**：`GET /api/notification/unread-count` 返回总数与四个分类计数，前端 `stores/notice.js` 每 60 秒轮询一次并驱动顶栏铃铛角标；`NoticePopup` 在进入系统后按天弹一次未读汇总（`sessionStorage` 去重），可「知道了」关闭或「查看全部」跳通知中心。
+
 ---
 
 ## 数据库设计
 
 ![E-R 图](<docs/images/fig-03-01-E-R图.png>)
 
-共 **16 张表**：
+共 **18 张表**：
 
 | 分组 | 表 |
 | :--- | :--- |
@@ -279,7 +303,7 @@ Redis 在这里承担三类工作，**都不参与正确性判定**：
 | 社团 | `club_category` · `club` · `club_member` |
 | 活动 | `activity_category` · `activity` |
 | 报名与签到 | `activity_signup` · `activity_checkin` |
-| 互动 | `activity_comment` · `notice` |
+| 互动 | `activity_comment` · `notice` · `user_notice`（站内通知） · `club_apply`（入社申请） |
 | 支撑 | `sys_operation_log` · `sys_file` |
 
 **关键设计**
@@ -316,11 +340,13 @@ mysql -uroot -p123456 --default-character-set=utf8mb4 < sql/01_schema.sql
 mysql -uroot -p123456 --default-character-set=utf8mb4 < sql/02_seed.sql
 # 必须执行：给 activity 补签到方式与签到起止时间三个字段（实体类已引用，缺了会报 Unknown column）
 mysql -uroot -p123456 --default-character-set=utf8mb4 < sql/04_checkin_mode.sql
+# 必须执行：新增站内通知表 user_notice 与入社申请表 club_apply（缺了通知中心与加入社团都会报错）
+mysql -uroot -p123456 --default-character-set=utf8mb4 < sql/05_notification.sql
 # 可选：批量演示数据（200 用户 / 80 活动，用于统计图表效果）
 mysql -uroot -p123456 --default-character-set=utf8mb4 < sql/03_mock.sql
 ```
 
-> `01_schema.sql` 是改造前的基础表结构，`04_checkin_mode.sql` 是在它之上的增量脚本，两者缺一不可。`03_mock.sql` 只造演示数据，不装也能正常跑。
+> `01_schema.sql` 是改造前的基础表结构，`04_checkin_mode.sql` 与 `05_notification.sql` 是在它之上的增量脚本，三者缺一不可。`03_mock.sql` 只造演示数据，不装也能正常跑。
 
 **默认账号（密码统一 `123456`）**
 
@@ -399,7 +425,7 @@ node tests/run.mjs --grep TC-CON-03
 
 ```
 .
-├── backend/               Spring Boot 后端（124 个 Java 文件）
+├── backend/               Spring Boot 后端（142 个 Java 文件）
 │   └── src/main/
 │       ├── java/com/club/platform/
 │       │   ├── common/    统一响应、异常、分页
@@ -412,12 +438,12 @@ node tests/run.mjs --grep TC-CON-03
 │       └── resources/
 │           └── application.yml
 │                          （复杂 SQL 以 @Select / @Update 注解写在 Mapper 接口里）
-├── frontend/              Vue 3 Web 端（33 个页面）
+├── frontend/              Vue 3 Web 端（34 个页面）
 │   └── src/{api,views,router,stores,components,layout,utils,styles}
-├── miniprogram/           微信小程序（13 个页面）
+├── miniprogram/           微信小程序（14 个页面）
 │   ├── app.js / app.json / app.wxss / config.js
 │   └── pages/{index,activity,club,notice,my,checkin,login}
-├── sql/                   01_schema / 02_seed / 03_mock / 增量脚本
+├── sql/                   01_schema / 02_seed / 03_mock / 04_checkin_mode / 05_notification
 ├── tests/                 309 条接口用例（13 个套件）
 ├── docs/                  设计文档、接口文档、测试报告
 │   └── images/            示意图（E-R 图、状态机、流程图）
@@ -437,7 +463,7 @@ node tests/run.mjs --grep TC-CON-03
 | [启动说明.md](./启动说明.md) | 从零拉起项目：环境清单、连库、一键启动、故障排查 |
 | [docs/系统设计与实现.md](./docs/系统设计与实现.md) | 架构、模块划分、核心流程的实现说明 |
 | [docs/数据库设计说明书.md](./docs/数据库设计说明书.md) | E-R 图、表结构详表、索引说明 |
-| [docs/接口文档.md](./docs/接口文档.md) | 92 个 REST 接口的路径、参数、响应示例 |
+| [docs/接口文档.md](./docs/接口文档.md) | 102 个 REST 接口的路径、参数、响应示例 |
 | [docs/测试用例设计.md](./docs/测试用例设计.md) | 309 条用例的设计方法与明细 |
 | [docs/测试报告.md](./docs/测试报告.md) | 功能测试结论、并发压测结果、已知问题 |
 

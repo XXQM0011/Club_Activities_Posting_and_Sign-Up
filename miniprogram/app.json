@@ -6,6 +6,7 @@
     "pages/club/detail",
     "pages/notice/list",
     "pages/notice/detail",
+    "pages/notice/center",
     "pages/my/index",
     "pages/my/signups",
     "pages/my/checkins",

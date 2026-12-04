@@ -53,6 +53,18 @@
           <el-tag v-else-if="userStore.isLeader" type="warning" effect="plain" size="small">社团负责人</el-tag>
           <el-tag v-else type="success" effect="plain" size="small">学生</el-tag>
 
+          <!-- 通知铃铛：未读数 > 99 显示 99+ -->
+          <el-badge
+            :value="noticeStore.unread.total"
+            :max="99"
+            :hidden="noticeStore.unread.total === 0"
+            class="notice-bell"
+          >
+            <el-icon :size="19" class="bell-icon" @click="router.push('/notices/center')">
+              <Bell />
+            </el-icon>
+          </el-badge>
+
           <el-dropdown trigger="click" @command="handleCommand">
             <div class="user-box">
               <el-avatar :size="30" :src="userStore.userInfo?.avatar || ''">
@@ -106,22 +118,41 @@
         <el-button type="primary" :loading="pwdLoading" @click="submitPwd">确定</el-button>
       </template>
     </el-dialog>
+
+    <!-- 首页/进入系统后的一次性未读通知提醒弹窗 -->
+    <NoticePopup ref="noticePopupRef" />
   </el-container>
 </template>
 
 <script setup>
-import { ref, computed, reactive } from 'vue'
+import { ref, computed, reactive, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useUserStore } from '@/stores/user'
+import { useNoticeStore } from '@/stores/notice'
 import { changePassword } from '@/api/auth'
+import NoticePopup from '@/components/NoticePopup.vue'
 
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
+const noticeStore = useNoticeStore()
 
 const collapse = ref(false)
+const noticePopupRef = ref()
 const activeMenu = computed(() => route.path)
+
+// ==================== 通知轮询与首页弹窗 ====================
+onMounted(() => {
+  // 未读数轮询（60 秒）
+  noticeStore.poll()
+  // 进入系统后自动弹一次未读提醒（组件内部用 sessionStorage 按天去重）
+  noticePopupRef.value?.openOnce()
+})
+
+onBeforeUnmount(() => {
+  noticeStore.stopPoll()
+})
 
 // ==================== 菜单（按角色过滤） ====================
 const menus = computed(() => {
@@ -163,6 +194,17 @@ const menus = computed(() => {
         : [],
     },
     {
+      // 独立一级模块：通知公告（通知中心全角色可见；公告管理仅管理员）
+      title: '通知公告',
+      icon: 'Bell',
+      children: [
+        { path: '/notices/center', title: '通知中心', icon: 'BellFilled' },
+        ...(userStore.isAdmin
+          ? [{ path: '/admin/notices', title: '公告管理', icon: 'Notification' }]
+          : []),
+      ],
+    },
+    {
       title: '系统管理',
       icon: 'Setting',
       children: userStore.isAdmin
@@ -174,7 +216,6 @@ const menus = computed(() => {
             { path: '/admin/clubs', title: '社团管理', icon: 'OfficeBuilding' },
             { path: '/admin/club-categories', title: '社团类型', icon: 'Files' },
             { path: '/admin/activity-categories', title: '活动分类', icon: 'Collection' },
-            { path: '/admin/notices', title: '公告管理', icon: 'Notification' },
             { path: '/admin/comments', title: '评价管理', icon: 'ChatLineSquare' },
             { path: '/admin/logs', title: '操作日志', icon: 'Document' },
             { path: '/admin/statistics', title: '统计分析', icon: 'TrendCharts' },
@@ -347,6 +388,27 @@ async function submitPwd() {
 
 .user-box:hover {
   background: #f5f7fa;
+}
+
+/* 顶栏通知铃铛 */
+.notice-bell {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.notice-bell :deep(.el-badge__content) {
+  border: none;
+}
+
+.bell-icon {
+  color: #5a5e66;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.bell-icon:hover {
+  color: #409eff;
 }
 
 .user-name {

@@ -1,5 +1,6 @@
-const { activityApi } = require('../../utils/request')
+const { activityApi, notificationApi } = require('../../utils/request')
 const util = require('../../utils/util')
+const app = getApp()
 
 Page({
   data: {
@@ -15,6 +16,10 @@ Page({
     loading: false,
     hasMore: true,
     latestNotices: [],
+    // 首页通知提醒弹窗
+    popupVisible: false,
+    popupList: [],
+    popupTotal: 0,
   },
 
   onLoad() {
@@ -28,6 +33,7 @@ Page({
     if (this.data.list.length > 0) {
       this.loadList(true, true)
     }
+    this.checkNoticePopup()
   },
 
   onPullDownRefresh() {
@@ -155,5 +161,71 @@ Page({
 
   goCheckin() {
     wx.navigateTo({ url: '/pages/checkin/scan' })
+  },
+
+  // ==================== 首页通知提醒弹窗 ====================
+
+  /**
+   * 登录用户首次进入首页时弹一次「有新通知」提醒
+   * 同一天内只弹一次，避免每次切回首页都打扰
+   */
+  async checkNoticePopup() {
+    if (!app.isLogin()) return
+    // 用本地日期做「今天只弹一次」的标记，避免 UTC 跨天误判
+    const now = new Date()
+    const today = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`
+    if (wx.getStorageSync('notice_popup_date') === today) return
+
+    try {
+      const list = await notificationApi.latestUnread(5)
+      if (!list || !list.length) {
+        wx.setStorageSync('notice_popup_date', today)
+        return
+      }
+      const popupList = list.map((n) => ({
+        ...n,
+        cateText: n.categoryText || util.noticeCategoryText(n.category),
+        cateColor: util.noticeCategoryColor(n.category),
+        cateIcon: util.noticeCategoryIcon(n.category),
+        timeText: util.formatDate(n.createTime, true),
+      }))
+      this.setData({
+        popupVisible: true,
+        popupList,
+        popupTotal: popupList.length,
+      })
+      wx.setStorageSync('notice_popup_date', today)
+    } catch (e) {
+      // ignore
+    }
+  },
+
+  closePopup() {
+    this.setData({ popupVisible: false })
+  },
+
+  /** 阻止弹窗内容区的点击穿透到遮罩 */
+  stopProp() {},
+
+  /** 弹窗里点某条：标已读 + 跳转 */
+  async onPopupItemTap(e) {
+    const index = e.currentTarget.dataset.index
+    const item = this.data.popupList[index]
+    if (!item) return
+    this.setData({ popupVisible: false })
+    try {
+      await notificationApi.read(item.id)
+      app.refreshNoticeBadge && app.refreshNoticeBadge()
+    } catch (err) {
+      // ignore
+    }
+    const url = util.noticeLink(item)
+    if (!url) return
+    wx.navigateTo({ url, fail: () => wx.switchTab({ url }) })
+  },
+
+  goNoticeCenter() {
+    this.setData({ popupVisible: false })
+    wx.navigateTo({ url: '/pages/notice/center' })
   },
 })

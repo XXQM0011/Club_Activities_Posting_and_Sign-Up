@@ -39,4 +39,10 @@ public class ClubVO implements Serializable {
 
     /** 该社团已发布活动数 */
     private Long activityCount;
+
+    /** 当前登录用户在该社团的入社申请状态：null=无记录，0=待审核，1=已通过，2=已拒绝 */
+    private Integer myApplyStatus;
+
+    /** 待审核入社申请数（仅社团负责人与管理员可见） */
+    private Long pendingApplyCount;
 }

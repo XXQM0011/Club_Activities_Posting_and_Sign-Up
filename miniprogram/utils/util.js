@@ -2,7 +2,7 @@
  * 通用工具函数
  */
 
-// 活动状态：0草稿 1待审核 2已驳回 3报名中 4进行中 5已结束 6已取消
+// 活动状态：0草稿 1待审核 2已驳回 3报名中 4进行中 5已结束 6已取消 7审核不通过
 const ACTIVITY_STATUS = {
   0: '草稿',
   1: '待审核',
@@ -11,6 +11,7 @@ const ACTIVITY_STATUS = {
   4: '进行中',
   5: '已结束',
   6: '已取消',
+  7: '审核不通过',
 }
 
 const ACTIVITY_STATUS_COLOR = {
@@ -21,6 +22,7 @@ const ACTIVITY_STATUS_COLOR = {
   4: '#409EFF',
   5: '#909399',
   6: '#F56C6C',
+  7: '#F56C6C',
 }
 
 // 报名状态：0待审核 1已通过 2已取消 3候补中 4已拒绝
@@ -162,11 +164,73 @@ function canSignup(activity) {
   return activity.status === 3 && inSignupWindow(activity) && remainCount(activity) > 0
 }
 
+// 通知分类：1校级通知 2社团通知 3活动通知 4管理通知
+const NOTICE_CATEGORY = {
+  1: '校级通知',
+  2: '社团通知',
+  3: '活动通知',
+  4: '管理通知',
+}
+
+const NOTICE_CATEGORY_COLOR = {
+  1: '#409EFF',
+  2: '#67C23A',
+  3: '#E6A23C',
+  4: '#F56C6C',
+}
+
+const NOTICE_CATEGORY_ICON = {
+  1: '📢',
+  2: '🏛',
+  3: '📅',
+  4: '🛡',
+}
+
+function noticeCategoryText(v) {
+  return NOTICE_CATEGORY[v] || '通知'
+}
+
+function noticeCategoryColor(v) {
+  return NOTICE_CATEGORY_COLOR[v] || '#909399'
+}
+
+function noticeCategoryIcon(v) {
+  return NOTICE_CATEGORY_ICON[v] || '🔔'
+}
+
+/**
+ * 通知点击后跳转到哪个小程序页面
+ * 小程序没有负责人管理后台，管理类通知统一跳到对应业务的详情页
+ * 返回 null 表示没有可跳转的页面，只标记已读
+ */
+function noticeLink(notice) {
+  if (!notice || !notice.linkType || !notice.linkId) return null
+  const id = notice.linkId
+  switch (notice.linkType) {
+    case 'club_apply_audit':
+    case 'club_apply_result':
+    case 'club':
+      return `/pages/club/detail?id=${id}`
+    case 'activity_audit':
+    case 'signup_audit':
+    case 'checkin_start':
+    case 'activity':
+      return `/pages/activity/detail?id=${id}`
+    case 'signup_result':
+      return '/pages/my/signups'
+    case 'notice':
+      return `/pages/notice/detail?id=${id}`
+    default:
+      return null
+  }
+}
+
 module.exports = {
   ACTIVITY_STATUS,
   SIGNUP_STATUS,
   CHECKIN_MODE_TEXT,
   CHECKIN_TYPE,
+  NOTICE_CATEGORY,
   activityStatusText,
   activityStatusColor,
   signupStatusText,
@@ -174,6 +238,10 @@ module.exports = {
   checkinButtonText,
   checkinModeText,
   checkinTypeText,
+  noticeCategoryText,
+  noticeCategoryColor,
+  noticeCategoryIcon,
+  noticeLink,
   formatDate,
   formatDateOnly,
   countdown,

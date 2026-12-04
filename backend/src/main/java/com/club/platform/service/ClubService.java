@@ -1,19 +1,28 @@
 package com.club.platform.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.club.platform.common.BusinessException;
 import com.club.platform.common.PageResult;
 import com.club.platform.common.ResultCode;
 import com.club.platform.constant.CacheKeys;
+import com.club.platform.constant.ClubApplyStatus;
+import com.club.platform.constant.NoticeBizType;
+import com.club.platform.constant.NoticeCategory;
+import com.club.platform.constant.NoticeLinkType;
 import com.club.platform.constant.RoleCode;
 import com.club.platform.dto.CategorySaveDTO;
+import com.club.platform.dto.ClubApplyAuditDTO;
+import com.club.platform.dto.ClubApplyQueryDTO;
+import com.club.platform.dto.ClubApplySaveDTO;
 import com.club.platform.dto.ClubQueryDTO;
 import com.club.platform.dto.ClubSaveDTO;
 import com.club.platform.entity.*;
 import com.club.platform.mapper.*;
 import com.club.platform.security.LoginUser;
 import com.club.platform.security.UserContext;
+import com.club.platform.vo.ClubApplyVO;
 import com.club.platform.vo.ClubMemberVO;
 import com.club.platform.vo.ClubVO;
 import com.club.platform.vo.MyClubVO;
@@ -40,12 +49,14 @@ public class ClubService {
     private final ClubMapper clubMapper;
     private final ClubCategoryMapper clubCategoryMapper;
     private final ClubMemberMapper clubMemberMapper;
+    private final ClubApplyMapper clubApplyMapper;
     private final SysUserMapper userMapper;
     private final SysRoleMapper roleMapper;
     private final SysUserRoleMapper userRoleMapper;
     private final ActivityMapper activityMapper;
     private final CacheService cacheService;
     private final ObjectMapper objectMapper;
+    private final NotificationService notificationService;
 
     // ==================== 社团分类 ====================
 
@@ -208,6 +219,7 @@ public class ClubService {
             throw new BusinessException("该社团下还有活动，无法删除，请先处理活动");
         }
         clubMemberMapper.delete(new LambdaQueryWrapper<ClubMember>().eq(ClubMember::getClubId, id));
+        clubApplyMapper.delete(new LambdaQueryWrapper<ClubApply>().eq(ClubApply::getClubId, id));
         clubMapper.deleteById(id);
         cacheService.evictStatsAfterCommit();
     }
@@ -345,10 +357,21 @@ public class ClubService {
     }
 
     /**
-     * 学生加入社团
+     * 学生申请加入社团（语义变更：不再直接写 club_member，改为提交入社申请）
+     * <p>保留原方法名与 {@code POST /api/club/{id}/join} 路径不变，前端与小程序无需改动。</p>
      */
     @Transactional(rollbackFor = Exception.class)
     public void joinClub(Long clubId) {
+        joinClub(clubId, null);
+    }
+
+    /**
+     * 学生申请加入社团（可附带申请说明）
+     *
+     * @param applyRemark 申请说明，可为空
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void joinClub(Long clubId, String applyRemark) {
         Long userId = UserContext.getUserId();
         Club club = clubMapper.selectById(clubId);
         if (club == null) {
@@ -359,19 +382,177 @@ public class ClubService {
                 .eq(ClubMember::getUserId, userId)
                 .eq(ClubMember::getStatus, 1));
         if (exists != null && exists > 0) {
-            throw new BusinessException("你已经是该社团成员");
+            throw new BusinessException(ResultCode.BAD_REQUEST, "你已经是该社团成员");
         }
-        ClubMember member = new ClubMember();
-        member.setClubId(clubId);
-        member.setUserId(userId);
-        member.setRole(1);
-        member.setStatus(1);
-        clubMemberMapper.insert(member);
 
-        Club update = new Club();
-        update.setId(clubId);
-        update.setMemberCount(club.getMemberCount() == null ? 1 : club.getMemberCount() + 1);
-        clubMapper.updateById(update);
+        ClubApply apply = clubApplyMapper.selectOne(new LambdaQueryWrapper<ClubApply>()
+                .eq(ClubApply::getClubId, clubId)
+                .eq(ClubApply::getUserId, userId)
+                .orderByDesc(ClubApply::getId)
+                .last("LIMIT 1"));
+
+        if (apply != null && Objects.equals(apply.getStatus(), ClubApplyStatus.PENDING)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST, "你已提交过申请，请等待负责人审核");
+        }
+
+        if (apply == null) {
+            apply = new ClubApply();
+            apply.setClubId(clubId);
+            apply.setUserId(userId);
+            apply.setStatus(ClubApplyStatus.PENDING);
+            apply.setApplyRemark(trimRemark(applyRemark));
+            apply.setCreateTime(LocalDateTime.now());
+            clubApplyMapper.insert(apply);
+        } else {
+            // 被拒后重新申请：复用同一行，重置审核信息与申请时间
+            // 注意：updateById 默认忽略 null 字段，置空必须用 UpdateWrapper 显式 set null
+            clubApplyMapper.update(null, new LambdaUpdateWrapper<ClubApply>()
+                    .eq(ClubApply::getId, apply.getId())
+                    .set(ClubApply::getStatus, ClubApplyStatus.PENDING)
+                    .set(ClubApply::getApplyRemark, trimRemark(applyRemark))
+                    .set(ClubApply::getAuditUserId, null)
+                    .set(ClubApply::getAuditTime, null)
+                    .set(ClubApply::getAuditRemark, null)
+                    .set(ClubApply::getCreateTime, LocalDateTime.now()));
+        }
+
+        // 埋点：通知社团负责人（失败不影响主流程）
+        SysUser applicant = userMapper.selectById(userId);
+        String studentName = applicant == null || !StringUtils.hasText(applicant.getRealName())
+                ? "某位同学" : applicant.getRealName();
+        notificationService.pushClubLeader(clubId, NoticeCategory.CLUB, NoticeBizType.CLUB_APPLY_SUBMIT,
+                "新的入社申请", studentName + " 申请加入 " + club.getName(),
+                NoticeLinkType.CLUB_APPLY_AUDIT, clubId);
+    }
+
+    // ==================== 入社申请审核 ====================
+
+    /**
+     * 入社申请分页（负责人只能看自己社团的，管理员可看全部）
+     */
+    public PageResult<ClubApplyVO> pageApplies(ClubApplyQueryDTO query) {
+        LoginUser user = UserContext.require();
+        long current = query.getCurrent() == null || query.getCurrent() < 1 ? 1 : query.getCurrent();
+        long size = query.getSize() == null || query.getSize() < 1 ? 10 : query.getSize();
+
+        LambdaQueryWrapper<ClubApply> wrapper = new LambdaQueryWrapper<ClubApply>()
+                .eq(query.getStatus() != null, ClubApply::getStatus, query.getStatus())
+                .orderByAsc(ClubApply::getStatus)
+                .orderByDesc(ClubApply::getCreateTime)
+                .orderByDesc(ClubApply::getId);
+
+        if (!user.hasRole(RoleCode.ADMIN)) {
+            List<Long> clubIds = leaderClubIds(user.getUserId());
+            if (clubIds.isEmpty()) {
+                return PageResult.empty(current, size);
+            }
+            if (query.getClubId() != null && !clubIds.contains(query.getClubId())) {
+                return PageResult.empty(current, size);
+            }
+            wrapper.eq(query.getClubId() != null, ClubApply::getClubId, query.getClubId())
+                    .in(query.getClubId() == null, ClubApply::getClubId, clubIds);
+        } else {
+            wrapper.eq(query.getClubId() != null, ClubApply::getClubId, query.getClubId());
+        }
+
+        Page<ClubApply> page = clubApplyMapper.selectPage(new Page<>(current, size), wrapper);
+        List<ClubApplyVO> vos = page.getRecords().stream().map(this::toApplyVO).collect(Collectors.toList());
+        return PageResult.of(vos, page.getTotal(), page.getCurrent(), page.getSize());
+    }
+
+    /**
+     * 审核入社申请
+     *
+     * @param applyId 申请ID
+     * @param dto     result=1 通过 / result=2 拒绝
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void auditApply(Long applyId, ClubApplyAuditDTO dto) {
+        ClubApply apply = clubApplyMapper.selectById(applyId);
+        if (apply == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "入社申请不存在");
+        }
+        assertLeader(apply.getClubId());
+
+        int result = dto.getResult() == null ? 0 : dto.getResult();
+        if (result != 1 && result != 2) {
+            throw new BusinessException(ResultCode.BAD_REQUEST, "审核结果取值有误");
+        }
+        boolean reject = result == 2;
+        if (reject && !StringUtils.hasText(dto.getRemark())) {
+            throw new BusinessException(ResultCode.BAD_REQUEST, "拒绝时必须填写原因");
+        }
+        if (!Objects.equals(apply.getStatus(), ClubApplyStatus.PENDING)) {
+            throw new BusinessException(ResultCode.BAD_REQUEST, "该申请已处理");
+        }
+
+        Club club = clubMapper.selectById(apply.getClubId());
+        if (club == null) {
+            throw new BusinessException(ResultCode.CLUB_NOT_FOUND);
+        }
+
+        apply.setStatus(reject ? ClubApplyStatus.REJECTED : ClubApplyStatus.APPROVED);
+        apply.setAuditUserId(UserContext.getUserId());
+        apply.setAuditTime(LocalDateTime.now());
+        apply.setAuditRemark(dto.getRemark());
+        clubApplyMapper.updateById(apply);
+
+        if (!reject) {
+            // 写入成员（club_member 有 uk_club_user 唯一键，已存在则改回在册）
+            ClubMember existMember = clubMemberMapper.selectOne(new LambdaQueryWrapper<ClubMember>()
+                    .eq(ClubMember::getClubId, apply.getClubId())
+                    .eq(ClubMember::getUserId, apply.getUserId()));
+            if (existMember == null) {
+                ClubMember member = new ClubMember();
+                member.setClubId(apply.getClubId());
+                member.setUserId(apply.getUserId());
+                member.setRole(1);
+                member.setStatus(1);
+                clubMemberMapper.insert(member);
+            } else {
+                existMember.setRole(1);
+                existMember.setStatus(1);
+                clubMemberMapper.updateById(existMember);
+            }
+            Club update = new Club();
+            update.setId(club.getId());
+            update.setMemberCount(club.getMemberCount() == null ? 1 : club.getMemberCount() + 1);
+            clubMapper.updateById(update);
+        }
+
+        // 埋点：通知申请人（失败不影响主流程）
+        String title = reject ? "入社申请未通过" : "入社申请已通过";
+        String content = reject
+                ? "你申请加入 " + club.getName() + " 未通过" + (StringUtils.hasText(dto.getRemark()) ? "：" + dto.getRemark() : "")
+                : "你申请加入 " + club.getName() + " 已通过，欢迎加入！";
+        notificationService.push(apply.getUserId(), NoticeCategory.CLUB, NoticeBizType.CLUB_APPLY_RESULT,
+                title, content, NoticeLinkType.CLUB_APPLY_RESULT, club.getId());
+
+        log.info("入社申请审核 applyId={} clubId={} userId={} result={}",
+                applyId, apply.getClubId(), apply.getUserId(), result);
+    }
+
+    /**
+     * 统计某社团某状态的申请数（负责人/管理员）
+     */
+    public Long countApply(Long clubId, Integer status) {
+        assertLeader(clubId);
+        return clubApplyMapper.selectCount(new LambdaQueryWrapper<ClubApply>()
+                .eq(ClubApply::getClubId, clubId)
+                .eq(status != null, ClubApply::getStatus, status));
+    }
+
+    /**
+     * 当前用户在某社团的申请记录（无则返回 null）
+     */
+    public ClubApplyVO myApply(Long clubId) {
+        Long userId = UserContext.getUserId();
+        ClubApply apply = clubApplyMapper.selectOne(new LambdaQueryWrapper<ClubApply>()
+                .eq(ClubApply::getClubId, clubId)
+                .eq(ClubApply::getUserId, userId)
+                .orderByDesc(ClubApply::getId)
+                .last("LIMIT 1"));
+        return apply == null ? null : toApplyVO(apply);
     }
 
     /**
@@ -498,6 +679,73 @@ public class ClubService {
         Long activityCount = activityMapper.selectCount(new LambdaQueryWrapper<Activity>()
                 .eq(Activity::getClubId, club.getId()));
         vo.setActivityCount(activityCount == null ? 0L : activityCount);
+
+        // 我的入社申请状态（未登录或没有申请记录则为 null）
+        Long userId = UserContext.getUserIdOrNull();
+        if (userId != null) {
+            ClubApply myApply = clubApplyMapper.selectOne(new LambdaQueryWrapper<ClubApply>()
+                    .eq(ClubApply::getClubId, club.getId())
+                    .eq(ClubApply::getUserId, userId)
+                    .orderByDesc(ClubApply::getId)
+                    .last("LIMIT 1"));
+            if (myApply != null) {
+                vo.setMyApplyStatus(myApply.getStatus());
+            }
+        }
+
+        // 待审核申请数：仅负责人与管理员可见
+        LoginUser current = UserContext.get();
+        if (current != null && (current.hasRole(RoleCode.ADMIN)
+                || Objects.equals(club.getPresidentId(), current.getUserId()))) {
+            Long pending = clubApplyMapper.selectCount(new LambdaQueryWrapper<ClubApply>()
+                    .eq(ClubApply::getClubId, club.getId())
+                    .eq(ClubApply::getStatus, ClubApplyStatus.PENDING));
+            vo.setPendingApplyCount(pending == null ? 0L : pending);
+        }
         return vo;
+    }
+
+    /**
+     * 入社申请转 VO（带社团名与学生资料）
+     */
+    private ClubApplyVO toApplyVO(ClubApply apply) {
+        ClubApplyVO vo = new ClubApplyVO();
+        vo.setId(apply.getId());
+        vo.setClubId(apply.getClubId());
+        vo.setUserId(apply.getUserId());
+        vo.setStatus(apply.getStatus());
+        vo.setStatusText(ClubApplyVO.statusText(apply.getStatus()));
+        vo.setApplyRemark(apply.getApplyRemark());
+        vo.setAuditTime(apply.getAuditTime());
+        vo.setAuditRemark(apply.getAuditRemark());
+        vo.setCreateTime(apply.getCreateTime());
+
+        if (apply.getClubId() != null) {
+            Club club = clubMapper.selectById(apply.getClubId());
+            if (club != null) {
+                vo.setClubName(club.getName());
+            }
+        }
+        if (apply.getUserId() != null) {
+            SysUser user = userMapper.selectById(apply.getUserId());
+            if (user != null) {
+                vo.setRealName(user.getRealName());
+                vo.setUsername(user.getUsername());
+                vo.setStudentNo(user.getStudentNo());
+                vo.setCollege(user.getCollege());
+            }
+        }
+        return vo;
+    }
+
+    /**
+     * 申请说明截断（不超过 200 字）
+     */
+    private static String trimRemark(String remark) {
+        if (!StringUtils.hasText(remark)) {
+            return null;
+        }
+        String text = remark.trim();
+        return text.length() > 200 ? text.substring(0, 200) : text;
     }
 }

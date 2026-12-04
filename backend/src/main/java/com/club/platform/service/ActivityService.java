@@ -8,6 +8,9 @@ import com.club.platform.common.ResultCode;
 import com.club.platform.constant.ActivityStatus;
 import com.club.platform.constant.CacheKeys;
 import com.club.platform.constant.CheckinMode;
+import com.club.platform.constant.NoticeBizType;
+import com.club.platform.constant.NoticeCategory;
+import com.club.platform.constant.NoticeLinkType;
 import com.club.platform.constant.RoleCode;
 import com.club.platform.constant.SignupStatus;
 import com.club.platform.dto.*;
@@ -49,6 +52,7 @@ public class ActivityService {
     private final ClubService clubService;
     /** 用于活动分类等读缓存的序列化（Spring Boot 已按 JacksonConfig 配置好） */
     private final ObjectMapper objectMapper;
+    private final NotificationService notificationService;
 
     // ==================== 活动分类 ====================
 
@@ -332,6 +336,13 @@ public class ActivityService {
         }
         update.setAuditRemark(null);
         activityMapper.updateById(update);
+
+        // 埋点：通知全部管理员有新的活动待审核（失败不影响提交）
+        notificationService.pushAdmins(NoticeCategory.MANAGE, NoticeBizType.ACTIVITY_SUBMIT,
+                "新的活动待审核",
+                (activity.getTitle() == null ? "某活动" : "《" + activity.getTitle() + "》") + " 已提交审核，请及时处理",
+                NoticeLinkType.ACTIVITY_AUDIT, id);
+
         cacheService.evictStatsAfterCommit();
     }
 
@@ -383,6 +394,24 @@ public class ActivityService {
             default -> "审核不通过";
         };
         log.info("活动【{}】(id={}) 审核{}，审核人={}", activity.getTitle(), id, actionText, UserContext.getUserId());
+
+        // 埋点：通知活动负责人（leaderId 为空回退社团负责人），失败不影响审核
+        String title = switch (result) {
+            case 1 -> "活动审核通过";
+            case 2 -> "活动被驳回";
+            default -> "活动审核不通过";
+        };
+        String content = switch (result) {
+            case 1 -> "你提交的活动《" + activity.getTitle() + "》已通过审核，现已开放报名";
+            case 2 -> "你提交的活动《" + activity.getTitle() + "》被驳回"
+                    + (StringUtils.hasText(dto.getRemark()) ? "：" + dto.getRemark() : "") + "，可修改后重新提交";
+            default -> "你提交的活动《" + activity.getTitle() + "》审核不通过"
+                    + (StringUtils.hasText(dto.getRemark()) ? "：" + dto.getRemark() : "");
+        };
+        notificationService.pushActivityLeader(activity.getLeaderId(), activity.getClubId(),
+                NoticeCategory.MANAGE, NoticeBizType.ACTIVITY_AUDIT, title, content,
+                NoticeLinkType.ACTIVITY_AUDIT, id);
+
         cacheService.evictStatsAfterCommit();
     }
 

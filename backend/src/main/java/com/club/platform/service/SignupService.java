@@ -7,6 +7,9 @@ import com.club.platform.common.PageResult;
 import com.club.platform.common.ResultCode;
 import com.club.platform.constant.ActivityStatus;
 import com.club.platform.constant.CheckinMode;
+import com.club.platform.constant.NoticeBizType;
+import com.club.platform.constant.NoticeCategory;
+import com.club.platform.constant.NoticeLinkType;
 import com.club.platform.constant.RoleCode;
 import com.club.platform.constant.SignupStatus;
 import com.club.platform.dto.SignupAuditDTO;
@@ -52,6 +55,7 @@ public class SignupService {
     private final ActivityCommentMapper commentMapper;
     private final SysUserMapper userMapper;
     private final ClubService clubService;
+    private final NotificationService notificationService;
 
     @Value("${club.signup.waitlist-enabled:true}")
     private boolean waitlistEnabled;
@@ -107,6 +111,16 @@ public class SignupService {
                 throw new BusinessException(ResultCode.ACTIVITY_ALREADY_SIGNUP);
             }
             log.info("报名成功 activityId={} userId={} 类型={}", activityId, userId, needAudit ? "待审核" : "直接通过");
+            // 埋点：需要审核时通知活动负责人（失败不影响报名）
+            if (needAudit) {
+                SysUser student = userMapper.selectById(userId);
+                String studentName = student == null || !StringUtils.hasText(student.getRealName())
+                        ? "某位同学" : student.getRealName();
+                notificationService.pushActivityLeader(activity.getLeaderId(), activity.getClubId(),
+                        NoticeCategory.ACTIVITY, NoticeBizType.SIGNUP_SUBMIT, "新的报名待审核",
+                        studentName + " 报名了活动《" + activity.getTitle() + "》，请及时审核",
+                        NoticeLinkType.SIGNUP_AUDIT, activityId);
+            }
             cacheService.evictStatsAfterCommit();
             return needAudit ? SignupResultVO.pending() : SignupResultVO.approved();
         }
@@ -291,6 +305,18 @@ public class SignupService {
             activityMapper.releaseSlot(signup.getActivityId());
             promoteFirstWaitlist(signup.getActivityId());
         }
+
+        // 埋点：通知报名学生（失败不影响审核）
+        boolean approved = dto.getResult() == 1;
+        String title = approved ? "报名审核通过" : "报名未通过";
+        String content = approved
+                ? "你报名的活动《" + activity.getTitle() + "》已通过审核"
+                : "你报名的活动《" + activity.getTitle() + "》未通过"
+                + (StringUtils.hasText(dto.getRemark()) ? "：" + dto.getRemark() : "");
+        notificationService.push(signup.getUserId(), NoticeCategory.ACTIVITY,
+                NoticeBizType.SIGNUP_RESULT, title, content,
+                NoticeLinkType.SIGNUP_RESULT, activity.getId());
+
         cacheService.evictStatsAfterCommit();
     }
 
