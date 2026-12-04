@@ -563,6 +563,13 @@ public class ActivityService {
         Map<Long, Long> viewDeltas = cacheService.getViewDeltas(
                 activities.stream().map(Activity::getId).collect(Collectors.toList()));
 
+        // 审核人姓名批量取（负责人列表要显示「谁驳回的」）
+        Set<Long> auditUserIds = activities.stream().map(Activity::getAuditUserId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, String> auditUserMap = auditUserIds.isEmpty() ? Map.of()
+                : userMapper.selectByIds(auditUserIds).stream()
+                .collect(Collectors.toMap(SysUser::getId, SysUser::getRealName));
+
         List<ActivityVO> vos = new ArrayList<>(activities.size());
         for (Activity a : activities) {
             ActivityVO vo = new ActivityVO();
@@ -628,6 +635,11 @@ public class ActivityService {
             vo.setCanCheckin(my != null && my.getStatus() == SignupStatus.APPROVED
                     && (my.getCheckinStatus() == null || my.getCheckinStatus() == 0)
                     && inWindow && a.getStatus() != ActivityStatus.FINISHED);
+            // 审核结果：驳回原因要能直接出现在列表里，负责人不用点进编辑页才知道为什么被拒
+            vo.setAuditUserId(a.getAuditUserId());
+            vo.setAuditUserName(a.getAuditUserId() == null ? null : auditUserMap.get(a.getAuditUserId()));
+            vo.setAuditTime(a.getAuditTime());
+            vo.setAuditRemark(a.getAuditRemark());
             vos.add(vo);
         }
         return vos;

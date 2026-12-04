@@ -8,7 +8,8 @@
 
     <div class="page-card">
       <el-alert v-if="isEdit && form.status === 2 && rejectRemark" type="error" :closable="false" show-icon class="mb-16">
-        <template #title>该活动被驳回，原因：{{ rejectRemark }}</template>
+        <template #title>该活动审核不通过，原因：{{ rejectRemark }}</template>
+        <div v-if="auditMeta" class="reject-meta">{{ auditMeta }}</div>
         修改后可重新提交审核。
       </el-alert>
 
@@ -174,6 +175,7 @@ const submitting = ref(false)
 const categories = ref([])
 const clubOptions = ref([])
 const rejectRemark = ref('')
+const auditMeta = ref('')
 const formRef = ref()
 
 const isEdit = computed(() => !!route.params.id)
@@ -270,6 +272,9 @@ async function loadDetail() {
       status: d.status,
     })
     rejectRemark.value = d.auditRemark || ''
+    auditMeta.value = d.auditTime
+      ? `${d.auditUserName || '管理员'} · ${d.auditTime}`
+      : ''
   } finally {
     loading.value = false
   }
@@ -315,6 +320,12 @@ onMounted(async () => {
 
 .mb-16 {
   margin-bottom: 16px;
+}
+
+.reject-meta {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #909399;
 }
 
 .activity-form {

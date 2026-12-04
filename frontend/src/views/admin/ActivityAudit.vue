@@ -3,7 +3,7 @@
     <div class="page-header">
       <div>
         <h2 class="page-title">活动审核</h2>
-        <p class="page-sub">审核社团提交的活动申请，支持通过、驳回与退回修改</p>
+        <p class="page-sub">审核社团提交的活动申请，可通过；不宜举办的活动可直接「审核不通过」并写明理由，负责人端会看到该理由</p>
       </div>
       <el-button :icon="Refresh" @click="loadData">刷新</el-button>
     </div>
@@ -78,12 +78,12 @@
           </template>
         </el-table-column>
         <el-table-column prop="createTime" label="提交时间" width="165" align="center" />
-        <el-table-column label="操作" width="230" fixed="right" align="center">
+        <el-table-column label="操作" width="260" fixed="right" align="center">
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click="openDetail(row)">详情</el-button>
             <template v-if="row.status === 1">
               <el-button link type="success" size="small" @click="handleAudit(row, 1)">通过</el-button>
-              <el-button link type="danger" size="small" @click="handleAudit(row, 2)">驳回</el-button>
+              <el-button link type="danger" size="small" @click="handleAudit(row, 2)">审核不通过</el-button>
             </template>
           </template>
         </el-table-column>
@@ -138,21 +138,21 @@
         <h4 class="section-title">活动详情</h4>
         <div class="rich-content" v-html="detail.content || '<p>无</p>'"></div>
         <div v-if="detail.status === 1" class="drawer-footer">
-          <el-button type="danger" plain @click="handleAudit(detail, 2)">驳回</el-button>
+          <el-button type="danger" plain @click="handleAudit(detail, 2)">审核不通过</el-button>
           <el-button type="success" @click="handleAudit(detail, 1)">审核通过</el-button>
         </div>
       </div>
     </el-drawer>
 
     <!-- 审核弹窗 -->
-    <el-dialog v-model="auditVisible" :title="auditForm.result === 1 ? '审核通过' : '审核驳回'" width="480px">
+    <el-dialog v-model="auditVisible" :title="auditForm.result === 1 ? '审核通过' : '审核不通过'" width="480px">
       <el-form :model="auditForm" label-width="90px">
         <el-form-item label="活动名称">
           <span class="audit-target">{{ auditForm.title }}</span>
         </el-form-item>
         <el-form-item label="审核结果">
           <el-tag :type="auditForm.result === 1 ? 'success' : 'danger'" effect="dark">
-            {{ auditForm.result === 1 ? '通过，活动进入报名中' : '驳回，退回负责人修改' }}
+            {{ auditForm.result === 1 ? '通过，活动进入报名中' : '不通过，退回负责人修改' }}
           </el-tag>
         </el-form-item>
         <el-form-item label="审核意见" :required="auditForm.result === 2">
@@ -162,8 +162,11 @@
             :rows="3"
             maxlength="255"
             show-word-limit
-            :placeholder="auditForm.result === 1 ? '可填写备注（选填）' : '请填写驳回原因'"
+            :placeholder="auditForm.result === 1 ? '可填写备注（选填）' : '请写明不通过的原因，例如：活动内容与校规不符 / 场地未经批准 / 存在安全风险'"
           />
+          <div v-if="auditForm.result === 2" class="audit-hint">
+            该原因会显示在负责人的「我的活动」列表与编辑页，请写清楚便于其修改。
+          </div>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -173,7 +176,7 @@
           :loading="auditing"
           @click="submitAudit"
         >
-          确认{{ auditForm.result === 1 ? '通过' : '驳回' }}
+          确认{{ auditForm.result === 1 ? '通过' : '不通过' }}
         </el-button>
       </template>
     </el-dialog>
@@ -405,5 +408,12 @@ onMounted(loadData)
   font-size: 13px;
   color: #303133;
   font-weight: 500;
+}
+
+.audit-hint {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #e6a23c;
 }
 </style>

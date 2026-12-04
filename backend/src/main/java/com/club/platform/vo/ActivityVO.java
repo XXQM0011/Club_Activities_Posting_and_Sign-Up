@@ -93,4 +93,16 @@ public class ActivityVO implements Serializable {
 
     /** 是否可报名 */
     private Boolean canSignup;
+
+    /** 审核人 ID（仅驳回/通过后才有值） */
+    private Long auditUserId;
+
+    /** 审核人姓名 */
+    private String auditUserName;
+
+    /** 审核时间 */
+    private LocalDateTime auditTime;
+
+    /** 审核意见（驳回时为驳回原因，负责人据此修改） */
+    private String auditRemark;
 }

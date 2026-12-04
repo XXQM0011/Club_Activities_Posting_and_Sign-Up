@@ -99,9 +99,25 @@
         <el-table-column label="状态" width="110" align="center">
           <template #default="{ row }">
             <StatusTag :value="row.status" kind="activity" />
-            <div v-if="row.status === 2 && row.auditRemark" class="reject-tip" :title="row.auditRemark">
-              查看驳回原因
-            </div>
+            <el-popover
+              v-if="row.status === 2 && row.auditRemark"
+              placement="bottom"
+              :width="300"
+              trigger="click"
+            >
+              <template #reference>
+                <div class="reject-tip">查看驳回原因</div>
+              </template>
+              <div class="reject-detail">
+                <div class="reject-detail-title">审核不通过</div>
+                <div class="reject-detail-body">{{ row.auditRemark }}</div>
+                <div class="reject-detail-meta">
+                  {{ row.auditUserName || '管理员' }}
+                  <span v-if="row.auditTime"> · {{ row.auditTime }}</span>
+                </div>
+                <div class="reject-detail-hint">修改后可重新提交审核</div>
+              </div>
+            </el-popover>
           </template>
         </el-table-column>
         <el-table-column prop="createTime" label="创建时间" width="170" align="center" />
@@ -390,7 +406,33 @@ onMounted(loadData)
 .reject-tip {
   font-size: 12px;
   color: #f56c6c;
-  cursor: help;
+  cursor: pointer;
   margin-top: 4px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.reject-detail-title {
+  font-weight: 600;
+  color: #f56c6c;
+  margin-bottom: 6px;
+}
+
+.reject-detail-body {
+  color: #303133;
+  line-height: 1.6;
+  word-break: break-word;
+}
+
+.reject-detail-meta {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #909399;
+}
+
+.reject-detail-hint {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #e6a23c;
 }
 </style>
