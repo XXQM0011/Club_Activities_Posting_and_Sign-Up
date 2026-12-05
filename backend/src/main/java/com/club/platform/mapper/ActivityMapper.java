@@ -93,16 +93,6 @@ public interface ActivityMapper extends BaseMapper<Activity> {
     int finishOngoingActivities();
 
     /**
-     * 全部活动状态为"报名中"且已过报名截止时间但未到开始时间的，保持报名中（不处理），
-     * 该 SQL 用于把"报名中"且已过开始时间的直接推进（容错定时任务延迟）
-     */
-    @Update("""
-            UPDATE activity SET status = 4, update_time = NOW()
-            WHERE status = 3 AND start_time <= NOW() AND end_time > NOW() AND deleted = 0
-            """)
-    int autoStart();
-
-    /**
      * 校准报名计数（每日定时任务或手动修复使用）
      */
     @Update("""
