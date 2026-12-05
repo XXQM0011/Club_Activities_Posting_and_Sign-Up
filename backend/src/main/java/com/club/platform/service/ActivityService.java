@@ -271,6 +271,14 @@ public class ActivityService {
             activity.setStatus(ActivityStatus.DRAFT);
         }
         activityMapper.insert(activity);
+
+        // 埋点：新建时直接提交审核，同样要通知管理员
+        // （「保存并提交审核」按钮走的是 create + submit=true，不经过 submit(id) 接口，
+        //  早期只在这一处之外补埋点，导致该路径下管理员收不到任何通知）
+        if (Boolean.TRUE.equals(dto.getSubmit())) {
+            notifyActivitySubmitted(activity.getId(), activity.getTitle());
+        }
+
         cacheService.evictStatsAfterCommit();
         return activity.getId();
     }
@@ -309,6 +317,13 @@ public class ActivityService {
             }
         }
         activityMapper.updateById(update);
+
+        // 埋点：编辑时勾选「保存并提交审核」，同样要通知管理员
+        // （原状态是草稿/已驳回才会进入这里，因此必然是「新提交」而非「重复提交」）
+        if (Boolean.TRUE.equals(dto.getSubmit()) && exist.getStatus() != ActivityStatus.PENDING) {
+            notifyActivitySubmitted(exist.getId(), update.getTitle() == null ? exist.getTitle() : update.getTitle());
+        }
+
         cacheService.evictStatsAfterCommit();
     }
 
@@ -338,12 +353,26 @@ public class ActivityService {
         activityMapper.updateById(update);
 
         // 埋点：通知全部管理员有新的活动待审核（失败不影响提交）
-        notificationService.pushAdmins(NoticeCategory.MANAGE, NoticeBizType.ACTIVITY_SUBMIT,
-                "新的活动待审核",
-                (activity.getTitle() == null ? "某活动" : "《" + activity.getTitle() + "》") + " 已提交审核，请及时处理",
-                NoticeLinkType.ACTIVITY_AUDIT, id);
+        notifyActivitySubmitted(id, activity.getTitle());
 
         cacheService.evictStatsAfterCommit();
+    }
+
+    /**
+     * 埋点：活动进入「待审核」后通知全部管理员
+     * <p>把埋点抽成一个方法，是因为活动有三条路会进入待审核：</p>
+     * <ul>
+     *   <li>{@link #create}：新建时勾选「保存并提交审核」（submit=true）</li>
+     *   <li>{@link #update}：编辑草稿/已驳回时勾选「保存并提交审核」</li>
+     *   <li>{@link #submit}：列表里的「提交审核」按钮</li>
+     * </ul>
+     * <p>三条路必须发同一份通知，否则「有活动待审核」这件事会因为入口不同而漏报。</p>
+     */
+    private void notifyActivitySubmitted(Long activityId, String title) {
+        notificationService.pushAdmins(NoticeCategory.MANAGE, NoticeBizType.ACTIVITY_SUBMIT,
+                "新的活动待审核",
+                (title == null ? "某活动" : "《" + title + "》") + " 已提交审核，请及时处理",
+                NoticeLinkType.ACTIVITY_AUDIT, activityId);
     }
 
     /**

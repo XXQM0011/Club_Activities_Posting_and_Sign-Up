@@ -168,6 +168,69 @@ describe('TC-ACT 活动管理', () => {
     includes(e.message, '不能取消');
   });
 
+  it('TC-ACT-06f', '活动进入待审核的三条路都会通知管理员（管理通知）', async () => {
+    const leader = await Api.of(BASE, ACCOUNT.leader1, '123456');
+    const admin = await Api.of(BASE, ACCOUNT.admin, '123456');
+
+    // 取管理员「管理」分类的未读数作基线，后面比较增量
+    const unreadOf = async () => (await admin.data('GET', '/api/notification/unread-count')).manage;
+    const manageTotal = async () =>
+      (await admin.data('GET', '/api/notification/page?category=4&current=1&size=50')).total;
+    const hasNoticeFor = async (activityId) => {
+      const page = await admin.data('GET', '/api/notification/page?category=4&current=1&size=50');
+      return page.records.some((n) => n.bizType === 'activity_submit' && Number(n.linkId) === activityId);
+    };
+
+    // 路径 1：新建时直接 submit=true（前端「保存并提交审核」）
+    const base1 = await unreadOf();
+    const total1 = await manageTotal();
+    const id1 = await createActivity(leader, { clubId: 1, submit: true });
+    eq(await unreadOf(), base1 + 1, '新建并提交审核后管理员管理通知未读应 +1');
+    eq(await manageTotal(), total1 + 1, '管理通知总数应 +1');
+    ok(await hasNoticeFor(id1), '应存在指向该活动的 activity_submit 通知');
+
+    // 路径 2：先存草稿（不该通知），再编辑并 submit=true
+    const base2 = await unreadOf();
+    const draftId = await createActivity(leader, { clubId: 1, submit: false });
+    eq(await unreadOf(), base2, '仅存草稿不应产生任何通知');
+    await leader.data('PUT', '/api/activity', {
+      body: {
+        id: draftId,
+        title: '编辑后提交-' + uniqueName('e'),
+        categoryId: 1,
+        clubId: 1,
+        startTime: minutesFromNow(60 * 48),
+        endTime: minutesFromNow(60 * 50),
+        signupStartTime: minutesFromNow(-30),
+        signupEndTime: minutesFromNow(60 * 40),
+        capacity: 10,
+        submit: true,
+      },
+    });
+    eq(await unreadOf(), base2 + 1, '编辑并提交审核后管理员管理通知未读应 +1');
+    ok(await hasNoticeFor(draftId), '应存在指向该草稿提交后的 activity_submit 通知');
+
+    // 路径 3：草稿 → POST /submit（列表里的「提交审核」按钮）
+    const base3 = await unreadOf();
+    const draftId2 = await createActivity(leader, { clubId: 1, submit: false });
+    await leader.data('POST', `/api/activity/${draftId2}/submit`);
+    eq(await unreadOf(), base3 + 1, '列表提交审核后管理员管理通知未读应 +1');
+    ok(await hasNoticeFor(draftId2), '应存在指向该活动的 activity_submit 通知');
+
+    // 通知内容与跳转参数
+    const page = await admin.data('GET', '/api/notification/page?category=4&current=1&size=50');
+    const n1 = page.records.find((n) => Number(n.linkId) === id1);
+    eq(n1.title, '新的活动待审核');
+    eq(n1.linkType, 'activity_audit');
+    eq(n1.category, 4);
+    includes(n1.content, '已提交审核');
+
+    // 学生不能读管理通知（分类可见性）
+    const student = await Api.of(BASE, ACCOUNT.student1, '123456');
+    const forbidden = await student.err('GET', '/api/notification/page?category=4&current=1&size=10');
+    eq(forbidden.code, CODE.FORBIDDEN);
+  });
+
   it('TC-ACT-08', '非草稿非驳回状态的活动不允许编辑（2002）', async () => {
     const leader = await Api.of(BASE, ACCOUNT.leader1, '123456');
     const admin = await Api.of(BASE, ACCOUNT.admin, '123456');

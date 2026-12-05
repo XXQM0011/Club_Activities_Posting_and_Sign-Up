@@ -13,7 +13,7 @@
 ![Redis](https://img.shields.io/badge/Redis-5.0%20(optional)-DC382D?logo=redis&logoColor=white)
 ![WeChat](https://img.shields.io/badge/MiniProgram-native-07C160?logo=wechat&logoColor=white)
 
-**102** 个 REST 接口 · **18** 张表 · **34** 个 Web 页面 · **14** 个小程序页面 · **309** 条自动化用例
+**102** 个 REST 接口 · **18** 张表 · **34** 个 Web 页面 · **14** 个小程序页面 · **310** 条自动化用例
 
 </div>
 
@@ -288,6 +288,7 @@ Redis 在这里承担三类工作，**都不参与正确性判定**：
 - **通知不能反噬业务**：`push` 内部 `try/catch` 吞掉异常并只 `log.warn`，通知写失败绝不让报名 / 审核 / 签到这些主事务回滚。也**没有**为了隔离而给 `push` 开 `REQUIRES_NEW` —— 那会挂起外层事务并额外占用一条连接，压测下 20~40 并发就能打满连接池，与「不影响主业务」的目标正好相反。
 - **点击即处理**：每条通知带 `linkType` + `linkId`，前端 `utils/noticeLink.js` 把 9 种 `linkType` 翻译成路由 —— 负责人点「新的入社申请」直接打开该社团抽屉的「入社申请」页签，管理员点「活动提交审核」直达审核页，学生点「发起签到」直达活动详情。渲染前先调 `POST /api/notification/{id}/read` 标记已读。
 - **未读数与弹窗**：`GET /api/notification/unread-count` 返回总数与四个分类计数，前端 `stores/notice.js` 每 60 秒轮询一次并驱动顶栏铃铛角标；`NoticePopup` 在进入系统后按天弹一次未读汇总（`sessionStorage` 去重），可「知道了」关闭或「查看全部」跳通知中心。
+- **埋点按状态迁移写，不按接口写**：活动进入「待审核」有三条路 —— 新建时勾选「保存并提交审核」、编辑草稿/已驳回时勾选「保存并提交审核」、列表里点「提交审核」。三条路统一调 `ActivityService.notifyActivitySubmitted`，否则最常见的「保存并提交审核」一旦漏埋，管理员就一条提醒都收不到（这个坑真实踩过）。
 
 ---
 
@@ -393,7 +394,7 @@ npm run dev
 
 ## 自动化测试
 
-项目自带 **309 条**接口用例、13 个套件，零第三方依赖（Node.js 原生 `fetch` + 自写断言），覆盖认证、活动、报名、签到、评价、社团、用户、公告、文件、统计、安全、并发与性能。
+项目自带 **310 条**接口用例、13 个套件，零第三方依赖（Node.js 原生 `fetch` + 自写断言），覆盖认证、活动、报名、签到、评价、社团、用户、公告、文件、统计、安全、并发与性能。
 
 ```bash
 # 1) 准备夹具库（脚本带护栏，指向生产库会直接拒绝执行）
@@ -410,12 +411,12 @@ node tests/run.mjs --grep TC-CON-03
 | 套件 | 用例数 | 套件 | 用例数 |
 | :--- | :---: | :--- | :---: |
 | 01-auth 认证 | 22 | 08-notice 公告 | 21 |
-| 02-activity 活动 | 33 | 09-file 文件 | 31 |
+| 02-activity 活动 | 34 | 09-file 文件 | 31 |
 | 03-signup 报名 | 28 | 10-stat 统计 | 16 |
 | 04-checkin 签到 | 19 | 11-security 安全 | 35 |
 | 05-comment 评价 | 19 | 12-concurrency 并发 | 12 |
 | 06-club 社团 | 30 | 13-performance 性能 | 16 |
-| 07-user 用户 | 27 | **合计** | **309** |
+| 07-user 用户 | 27 | **合计** | **310** |
 
 测试默认打 `http://127.0.0.1:8090` + `club_platform_test` 库，与开发库隔离。用例明细见 [docs/测试用例设计.md](./docs/测试用例设计.md)，结论与压测数据见 [docs/测试报告.md](./docs/测试报告.md)。
 
@@ -444,7 +445,7 @@ node tests/run.mjs --grep TC-CON-03
 │   ├── app.js / app.json / app.wxss / config.js
 │   └── pages/{index,activity,club,notice,my,checkin,login}
 ├── sql/                   01_schema / 02_seed / 03_mock / 04_checkin_mode / 05_notification
-├── tests/                 309 条接口用例（13 个套件）
+├── tests/                 310 条接口用例（13 个套件）
 ├── docs/                  设计文档、接口文档、测试报告
 │   └── images/            示意图（E-R 图、状态机、流程图）
 ├── scripts/               一键启停与运维脚本
@@ -464,7 +465,7 @@ node tests/run.mjs --grep TC-CON-03
 | [docs/系统设计与实现.md](./docs/系统设计与实现.md) | 架构、模块划分、核心流程的实现说明 |
 | [docs/数据库设计说明书.md](./docs/数据库设计说明书.md) | E-R 图、表结构详表、索引说明 |
 | [docs/接口文档.md](./docs/接口文档.md) | 102 个 REST 接口的路径、参数、响应示例 |
-| [docs/测试用例设计.md](./docs/测试用例设计.md) | 309 条用例的设计方法与明细 |
+| [docs/测试用例设计.md](./docs/测试用例设计.md) | 310 条用例的设计方法与明细 |
 | [docs/测试报告.md](./docs/测试报告.md) | 功能测试结论、并发压测结果、已知问题 |
 
 ---
